@@ -1,0 +1,13 @@
+{
+  "package_name": "id.puresaturday.syntheticarev",
+  "app_name": "SYNTHETICA ReV",
+  "cert_size_bytes": 944,
+  "cert_size_hex": "0x3b0",
+  "cert_sha256": "f9ad266d00d7c1f4ddbb62af1396491fb52ff49e8ccb1556f83d368b401ab421",
+  "key_algorithm": "RSA-2048",
+  "signing_schemes": [
+    "v1",
+    "v2"
+  ],
+  "v3_signing_enabled": false
+}

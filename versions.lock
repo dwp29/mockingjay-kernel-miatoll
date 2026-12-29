@@ -1,0 +1,37 @@
+# Mockingjay Kernel v1.0 — Pinned Upstream Sources & Toolchain
+
+[kernel_base]
+repository = https://github.com/Saamitk/kernel_xiaomi_sm6250-switchoff
+branch = a
+commit = c1e6f795b557b7bf92220c91f05a42b456de7a74
+archive_sha256 = a68c9e306a3e14de92a258b185531a2562e3631f616a74b7882fc2667ac10ec0
+linux_version = 4.14.357-openela
+
+[reference_patches]
+repository = https://github.com/dwp29/Syntenthica
+branch = arena/96cbd65a-synthentica
+backport_reference = https://github.com/JGRyuuTB/ZERO-002-RTX-Kernel (commits d05b282e, ff2500c8)
+
+[toolchain]
+name = Neutron Clang 06092026 (LLVM 24.0.0git)
+url = https://github.com/Neutron-Toolchains/clang-build-catalogue/releases/download/06092026/neutron-clang-06092026.tar.zst
+archive_sha256 = 531083928c8e37f6b31e324dbfd0b5a8323f989b1c57ff2c1368b889b5b1bd30
+
+[android_sdk]
+compile_sdk = 36
+min_sdk = 29
+target_sdk = 35
+ndk = 27.2.12479018
+cmake = 3.22.1
+build_tools = 35.0.0
+
+[donors_not_committed]
+libksud_so_sha256 = c305965796afb55ae8dad3a122935c995a818e07c637a9ef4c3e375202e4a427
+ksud_ak3_sha256 = 52ba3da465459bfbac98dd25c53f8d31f93ee5a8ee89d84f67a28fe0d18cdef2
+fix_avb_arm_sha256 = 656c2cb4c3d9aa189cbc325e4c928dc002c03b93ddd777b688248d95734e2706
+
+[devices]
+family = miatoll
+codenames = joyeuse,curtana,excalibur,gram
+slot_layout = A-only
+boot_header_version = 2

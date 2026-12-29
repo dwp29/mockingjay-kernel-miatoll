@@ -1,0 +1,30 @@
+# Secrets & keystores (NEVER commit)
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+*.der
+keystore.env
+.secrets/
+
+# Large binaries & build outputs
+*.zip
+*.apk
+*.idsig
+*.ko
+*.o
+*.a
+*.img
+*.gz
+*.tar.*
+manager/app/src/main/jniLibs/arm64-v8a/libksud.so
+manager/app/build/
+manager/build/
+manager/.gradle/
+**/.cxx/
+manager/local.properties
+out-*/
+__pycache__/
+*.pyc
+.DS_Store

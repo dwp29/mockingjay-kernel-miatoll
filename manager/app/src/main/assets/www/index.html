@@ -1,0 +1,2870 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="glacier" data-mode="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SYNTHETICA ReV</title>
+  <style>
+    /* =========================================================================
+       1. STRICT RESET & ZERO-OVERFLOW FOUNDATION
+       ========================================================================= */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    :root {
+      --wp-opacity: 0.25;
+      --wp-blur: 0px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --font-bold: "Arial Black", Impact, "Trebuchet MS", sans-serif;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #060911;
+      color: #F4F7FC;
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    .mono { font-family: var(--font-mono); }
+
+    /* =========================================================================
+       2. WORKSPACE: DESKTOP QUICK PANEL (>= 860px) + EDGE-TO-EDGE MOBILE
+       ========================================================================= */
+    .workspace {
+      width: 100%;
+      height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 28px;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(10, 132, 255, 0.14), transparent 46%),
+        radial-gradient(circle at 80% 80%, rgba(56, 189, 248, 0.10), transparent 48%),
+        #060911;
+    }
+
+    .quick-panel {
+      display: none;
+      width: 300px;
+      flex-shrink: 0;
+      max-height: min(92dvh, 844px);
+      overflow-y: auto;
+      background: rgba(15, 20, 32, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      border-radius: 26px;
+      padding: 18px;
+      box-shadow: 0 28px 64px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      flex-direction: column;
+      gap: 14px;
+    }
+    .quick-panel::-webkit-scrollbar { width: 0; height: 0; }
+
+    .qp-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+    }
+    .qp-lbl {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #8291A8;
+      margin-bottom: 6px;
+    }
+    .qp-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .qp-btn {
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      background: rgba(255, 255, 255, 0.045);
+      color: #C8D4E8;
+      border-radius: 11px;
+      padding: 8px 6px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.16s ease;
+    }
+    .qp-btn:hover { background: rgba(255, 255, 255, 0.1); color: #FFF; }
+    .qp-btn.active {
+      background: linear-gradient(180deg, rgba(56, 189, 248, 0.45), rgba(10, 132, 255, 0.68));
+      border-color: rgba(150, 224, 255, 0.65);
+      color: #FFFFFF;
+      box-shadow: 0 4px 14px rgba(10, 132, 255, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+    }
+    .qp-theme-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      padding: 9px 11px;
+      text-align: left;
+    }
+    .qp-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 99px;
+      flex-shrink: 0;
+      border: 1px solid rgba(255, 255, 255, 0.55);
+    }
+
+    /* Phone Shell */
+    .phone-shell {
+      width: 100vw;
+      height: 100dvh;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-ui, var(--font-sans));
+      transition: background 0.25s ease, color 0.2s ease;
+    }
+
+    @media (min-width: 860px) {
+      .workspace { padding: 18px 24px; }
+      .quick-panel { display: flex; }
+      .phone-shell {
+        width: 392px;
+        height: min(92dvh, 844px);
+        border-radius: 38px;
+        border: 1.5px solid rgba(255, 255, 255, 0.18);
+        box-shadow: 0 36px 96px rgba(0, 0, 0, 0.84), 0 0 0 6px rgba(255, 255, 255, 0.03);
+      }
+    }
+
+    /* Background Layers */
+    #ambientStage {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+    .wp-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      background-size: cover;
+      background-position: center;
+      opacity: var(--wp-opacity);
+      filter: blur(var(--wp-blur));
+      pointer-events: none;
+      transform: scale(1.04);
+      transition: opacity 0.2s ease, filter 0.2s ease;
+    }
+    .pattern-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+    }
+    #fxCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 75;
+      pointer-events: none;
+    }
+    .shell-inner {
+      position: relative;
+      z-index: 3;
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+    }
+
+    /* =========================================================================
+       3. FOUR THEMES × THREE DISPLAY MODES (TERANG / GELAP / HITAM PEKAT)
+       ========================================================================= */
+
+    /* --- THEME 1: GLACIER (DEFAULT — ELECTRIC-BLUE OPTICAL FROSTED GLASS) --- */
+    [data-theme="glacier"] {
+      --accent: #0A84FF;
+      --accent-2: #38BDF8;
+      --accent-deep: #0058CC;
+      --accent-glow: rgba(10, 132, 255, 0.44);
+      --accent-soft: rgba(10, 132, 255, 0.18);
+      --radius: 24px;
+      --r-pill: 999px;
+      --bw: 1px;
+      --blur-card: blur(24px) saturate(190%);
+      --font-head: var(--font-sans);
+      --font-ui: var(--font-sans);
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    [data-theme="glacier"][data-mode="dark"] {
+      --bg: #050914;
+      --surface: rgba(20, 32, 52, 0.46);
+      --surface-2: rgba(255, 255, 255, 0.08);
+      --border: rgba(255, 255, 255, 0.22);
+      --text: #F6FAFF;
+      --muted: rgba(220, 234, 255, 0.66);
+      --shadow:
+        0 14px 32px rgba(0, 10, 28, 0.50),
+        0 3px 0 rgba(4, 14, 34, 0.68),
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.42),
+        inset 0 -1px 1px rgba(56, 189, 248, 0.26);
+      --dock-bg: rgba(16, 26, 44, 0.58);
+      --modal-bg: rgba(12, 20, 34, 0.92);
+      --track-off: rgba(120, 142, 178, 0.28);
+      --glare-col: rgba(180, 230, 255, 0.32);
+    }
+    [data-theme="glacier"][data-mode="light"] {
+      --bg: #EAF2FC;
+      --surface: rgba(255, 255, 255, 0.58);
+      --surface-2: rgba(10, 132, 255, 0.08);
+      --border: rgba(255, 255, 255, 0.94);
+      --text: #0A1426;
+      --muted: #4D607D;
+      --shadow:
+        0 14px 30px rgba(10, 62, 140, 0.12),
+        0 3px 0 rgba(190, 218, 250, 0.72),
+        inset 0 2px 2px rgba(255, 255, 255, 0.96),
+        inset 0 -1px 1px rgba(10, 132, 255, 0.18);
+      --dock-bg: rgba(255, 255, 255, 0.70);
+      --modal-bg: rgba(242, 248, 255, 0.94);
+      --track-off: rgba(130, 152, 184, 0.26);
+      --glare-col: rgba(255, 255, 255, 0.62);
+    }
+    [data-theme="glacier"][data-mode="amoled"] {
+      --bg: #000000;
+      --surface: rgba(8, 14, 24, 0.72);
+      --surface-2: rgba(56, 189, 248, 0.09);
+      --border: rgba(90, 200, 255, 0.52);
+      --text: #FFFFFF;
+      --muted: rgba(206, 228, 255, 0.68);
+      --shadow:
+        0 0 24px rgba(10, 132, 255, 0.22),
+        0 3px 0 rgba(0, 80, 180, 0.42),
+        inset 0 1.5px 1px rgba(210, 242, 255, 0.56),
+        inset 0 -1px 1px rgba(56, 189, 248, 0.36);
+      --dock-bg: rgba(6, 11, 20, 0.84);
+      --modal-bg: rgba(4, 8, 14, 0.96);
+      --track-off: rgba(28, 40, 62, 0.68);
+      --glare-col: rgba(120, 215, 255, 0.36);
+    }
+    [data-theme="glacier"] .card-3d::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      background: linear-gradient(128deg, rgba(255,255,255,0.20) 0%, rgba(255,255,255,0.04) 36%, transparent 52%, rgba(56,189,248,0.08) 100%);
+    }
+
+    /* --- THEME 2: SIGNAL (MONOCHROME INDUSTRIAL HARDWARE, RED LED #D71921) --- */
+    [data-theme="signal"] {
+      --accent: #D71921;
+      --accent-2: #FF3B43;
+      --accent-deep: #960D13;
+      --accent-glow: rgba(215, 25, 33, 0.44);
+      --accent-soft: rgba(215, 25, 33, 0.16);
+      --radius: 18px;
+      --r-pill: 999px;
+      --bw: 1px;
+      --blur-card: blur(10px);
+      --font-head: var(--font-mono);
+      --font-ui: var(--font-sans);
+      --ease: cubic-bezier(0.2, 0, 0, 1);
+    }
+    [data-theme="signal"][data-mode="dark"] {
+      --bg: #101217;
+      --surface: #1A1D25;
+      --surface-2: rgba(255, 255, 255, 0.04);
+      --border: rgba(255, 255, 255, 0.18);
+      --text: #F4F5F8;
+      --muted: #8E93A2;
+      --shadow: 0 12px 26px rgba(0, 0, 0, 0.54), 0 3px 0 #0A0C10, inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      --dock-bg: #1A1D25;
+      --modal-bg: #13161D;
+      --track-off: #0B0D11;
+      --glare-col: rgba(255, 255, 255, 0.12);
+    }
+    [data-theme="signal"][data-mode="light"] {
+      --bg: #F2F2EE;
+      --surface: #FAF9F5;
+      --surface-2: rgba(17, 17, 19, 0.04);
+      --border: rgba(17, 17, 19, 0.24);
+      --text: #111113;
+      --muted: #5C5C64;
+      --shadow: 0 10px 20px rgba(0, 0, 0, 0.07), 0 3px 0 rgba(17, 17, 19, 0.14), inset 0 1px 0 #FFFFFF;
+      --dock-bg: #FAF9F5;
+      --modal-bg: #F2F2EE;
+      --track-off: #DFDFD8;
+      --glare-col: rgba(255, 255, 255, 0.5);
+    }
+    [data-theme="signal"][data-mode="amoled"] {
+      --bg: #000000;
+      --surface: #050608;
+      --surface-2: rgba(255, 255, 255, 0.04);
+      --border: rgba(255, 255, 255, 0.32);
+      --text: #FFFFFF;
+      --muted: #92929C;
+      --shadow: 0 0 18px rgba(215, 25, 33, 0.18), 0 3px 0 rgba(215, 25, 33, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      --dock-bg: #050608;
+      --modal-bg: #040507;
+      --track-off: #000000;
+      --glare-col: rgba(215, 25, 33, 0.16);
+    }
+    [data-theme="signal"] .pattern-layer {
+      background-image: radial-gradient(rgba(130, 134, 148, 0.24) 1px, transparent 1px);
+      background-size: 14px 14px;
+    }
+    [data-theme="signal"] .brand-title { letter-spacing: 0.08em; font-size: 17px; }
+    [data-theme="signal"] .pill-tag,
+    [data-theme="signal"] .spec-strip,
+    [data-theme="signal"] .spec-cell { border-style: dashed; }
+    [data-theme="signal"] .card-3d::before,
+    [data-theme="signal"] .dock::before {
+      content: "";
+      position: absolute;
+      inset: 7px;
+      pointer-events: none;
+      z-index: 1;
+      background-image:
+        radial-gradient(circle, currentColor 1.3px, transparent 1.4px),
+        radial-gradient(circle, currentColor 1.3px, transparent 1.4px),
+        radial-gradient(circle, currentColor 1.3px, transparent 1.4px),
+        radial-gradient(circle, currentColor 1.3px, transparent 1.4px);
+      background-position: top left, top right, bottom left, bottom right;
+      background-size: 4px 4px;
+      background-repeat: no-repeat;
+      opacity: 0.32;
+    }
+
+    /* --- THEME 3: ARCADE (16-BIT HANDHELD CONSOLE, MINT-CYAN #2EC4B6) --- */
+    [data-theme="arcade"] {
+      --accent: #2EC4B6;
+      --accent-2: #FFD166;
+      --accent-deep: #1E8A80;
+      --accent-glow: rgba(46, 196, 182, 0.42);
+      --accent-soft: rgba(46, 196, 182, 0.18);
+      --radius: 0px;
+      --r-pill: 0px;
+      --bw: 2px;
+      --blur-card: none;
+      --font-head: var(--font-mono);
+      --font-ui: var(--font-mono);
+      --ease: steps(4, end);
+    }
+    [data-theme="arcade"][data-mode="dark"] {
+      --bg: #121629;
+      --surface: #1C223B;
+      --surface-2: #14192E;
+      --border: #5C6EA8;
+      --text: #F3EFE0;
+      --muted: #94A0C4;
+      --shadow: 4px 4px 0 #070912;
+      --dock-bg: #1C223B;
+      --modal-bg: #161B30;
+      --track-off: #0D1020;
+      --glare-col: rgba(46, 196, 182, 0.18);
+    }
+    [data-theme="arcade"][data-mode="light"] {
+      --bg: #E6ECE2;
+      --surface: #F4F7F0;
+      --surface-2: #E6ECE2;
+      --border: #1D2238;
+      --text: #1D2238;
+      --muted: #4D556E;
+      --shadow: 4px 4px 0 #1D2238;
+      --dock-bg: #F4F7F0;
+      --modal-bg: #ECF1E8;
+      --track-off: #CBD3C5;
+      --glare-col: rgba(255, 255, 255, 0.35);
+    }
+    [data-theme="arcade"][data-mode="amoled"] {
+      --bg: #000000;
+      --surface: #05080D;
+      --surface-2: #000000;
+      --border: #2EC4B6;
+      --text: #FFFFFF;
+      --muted: #8FE3DA;
+      --shadow: 4px 4px 0 rgba(46, 196, 182, 0.42);
+      --dock-bg: #05080D;
+      --modal-bg: #05080D;
+      --track-off: #000000;
+      --glare-col: rgba(46, 196, 182, 0.24);
+    }
+    [data-theme="arcade"] .pattern-layer {
+      background-image:
+        linear-gradient(to right, rgba(92, 110, 168, 0.14) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(92, 110, 168, 0.14) 1px, transparent 1px);
+      background-size: 12px 12px;
+    }
+    [data-theme="arcade"] .brand-title { font-size: 16px; letter-spacing: 0.06em; text-shadow: 2px 2px 0 var(--accent); }
+    [data-theme="arcade"] #heroCanvas { image-rendering: pixelated; }
+
+    /* --- THEME 4: BACKSTAGE (BOLD INDIE COMIC POSTER) --- */
+    [data-theme="backstage"] {
+      --accent: #FF2E88;
+      --accent-2: #00C8FF;
+      --accent-deep: #C4005A;
+      --accent-glow: rgba(255, 46, 136, 0.38);
+      --accent-soft: rgba(255, 230, 0, 0.34);
+      --radius: 10px;
+      --r-pill: 8px;
+      --bw: 3px;
+      --blur-card: none;
+      --font-head: var(--font-bold);
+      --font-ui: var(--font-sans);
+      --ease: cubic-bezier(0.34, 1.45, 0.64, 1);
+    }
+    [data-theme="backstage"][data-mode="dark"] {
+      --bg: #16161C;
+      --surface: #22212C;
+      --surface-2: #16161C;
+      --border: #F5F5F0;
+      --text: #FFFDF7;
+      --muted: #B6B2C4;
+      --shadow: 5px 5px 0 #FF2E88;
+      --dock-bg: #22212C;
+      --modal-bg: #1B1A24;
+      --track-off: #101016;
+      --glare-col: rgba(255, 230, 0, 0.16);
+    }
+    [data-theme="backstage"][data-mode="light"] {
+      --bg: #F5F1E3;
+      --surface: #FFFDF7;
+      --surface-2: #F5F1E3;
+      --border: #111111;
+      --text: #111111;
+      --muted: #3C3A34;
+      --shadow: 5px 5px 0 #111111;
+      --dock-bg: #FFFDF7;
+      --modal-bg: #F5F1E3;
+      --track-off: #E4DCC8;
+      --glare-col: rgba(255, 230, 0, 0.22);
+    }
+    [data-theme="backstage"][data-mode="amoled"] {
+      --bg: #000000;
+      --surface: #050508;
+      --surface-2: #000000;
+      --border: #FFE600;
+      --text: #FFFFFF;
+      --muted: #CFCBDA;
+      --shadow: 5px 5px 0 #00C8FF;
+      --dock-bg: #050508;
+      --modal-bg: #050508;
+      --track-off: #000000;
+      --glare-col: rgba(0, 200, 255, 0.18);
+    }
+    [data-theme="backstage"] .pattern-layer {
+      background-image: radial-gradient(rgba(17, 17, 17, 0.12) 1.2px, transparent 1.2px);
+      background-size: 9px 9px;
+    }
+    [data-theme="backstage"][data-mode="dark"] .pattern-layer,
+    [data-theme="backstage"][data-mode="amoled"] .pattern-layer {
+      background-image: radial-gradient(rgba(255, 230, 0, 0.08) 1.2px, transparent 1.2px);
+    }
+    [data-theme="backstage"] .app-header {
+      background: #FFE600;
+      color: #111111;
+      border-bottom: 3px solid #111111;
+    }
+    [data-theme="backstage"] .app-header .brand-title,
+    [data-theme="backstage"] .app-header .hdr-btn {
+      color: #111111;
+      border-color: #111111;
+      background: #FFFDF7;
+    }
+    [data-theme="backstage"] .ticker-strip {
+      background: #111111;
+      border-color: #111111;
+      transform: rotate(-0.6deg) scale(1.02);
+    }
+    [data-theme="backstage"] .ticker-item { color: #FFE600; }
+    [data-theme="backstage"] #susPill {
+      transform: rotate(-4deg);
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    /* =========================================================================
+       4. HEADER, RUNNING TEXT & SCROLL VIEWPORT
+       ========================================================================= */
+    .app-header {
+      height: 54px;
+      flex-shrink: 0;
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .brand-title {
+      font-family: var(--font-head);
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+    .hdr-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .hdr-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--r-pill);
+      background: var(--surface);
+      border: var(--bw) solid var(--border);
+      box-shadow: var(--shadow);
+      backdrop-filter: var(--blur-card);
+      -webkit-backdrop-filter: var(--blur-card);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      overflow: hidden;
+      transition: transform 0.15s var(--ease);
+    }
+    .hdr-btn:active { transform: translateY(2px) scale(0.94); }
+    .hdr-btn img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    .ticker-strip {
+      height: 26px;
+      flex-shrink: 0;
+      width: 100%;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      background: var(--surface-2);
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      cursor: pointer;
+    }
+    .ticker-track {
+      display: flex;
+      width: max-content;
+      animation: marquee 24s linear infinite;
+    }
+    @keyframes marquee {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+    .ticker-item {
+      white-space: nowrap;
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      padding-right: 16px;
+    }
+
+    .app-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 12px 14px 108px 14px;
+      perspective: 1000px;
+    }
+    .app-scroll::-webkit-scrollbar { width: 0; height: 0; }
+
+    .tab-view { display: none; }
+    .tab-view.active {
+      display: block;
+      animation: viewIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes viewIn {
+      from { opacity: 0; transform: perspective(900px) rotateX(5deg) translateY(10px) scale(0.98); }
+      to { opacity: 1; transform: perspective(900px) rotateX(0deg) translateY(0) scale(1); }
+    }
+
+    /* =========================================================================
+       5. 3D BENTO CARDS, HERO BANNER & DEVICE INFO CARD
+       ========================================================================= */
+    .card-3d {
+      background: var(--surface);
+      border: var(--bw) solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      backdrop-filter: var(--blur-card);
+      -webkit-backdrop-filter: var(--blur-card);
+      min-width: 0;
+      position: relative;
+      overflow: hidden;
+      transform-style: preserve-3d;
+      will-change: transform;
+      transition: transform 0.22s var(--ease), box-shadow 0.22s ease;
+    }
+    .card-3d:active { transform: translateY(2px) scale(0.985) !important; }
+    .card-3d::after,
+    .hero-frame::after,
+    .dock::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 3;
+      opacity: var(--glare-op, 0);
+      background: radial-gradient(circle 140px at var(--gx, 50%) var(--gy, 50%), var(--glare-col, rgba(255,255,255,0.28)), transparent 72%);
+      transition: opacity 0.24s ease;
+    }
+
+    .hero-frame {
+      width: 100%;
+      height: 138px;
+      border-radius: var(--radius);
+      border: var(--bw) solid var(--border);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      background: #050810;
+      position: relative;
+      cursor: pointer;
+      transform-style: preserve-3d;
+      will-change: transform;
+      transition: transform 0.22s var(--ease);
+    }
+    .hero-frame.hidden { display: none; }
+    .hero-frame canvas, .hero-frame video, .hero-frame img {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+    }
+
+    .bento-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr);
+      gap: 11px;
+      margin-top: 12px;
+    }
+    .card-tall {
+      grid-row: span 2;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 242px;
+    }
+    .card-half {
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+      min-height: 115px;
+    }
+    .card-pad { padding: 13px; }
+
+    .c-title {
+      font-family: var(--font-head);
+      font-size: 13.5px;
+      font-weight: 700;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      position: relative;
+      z-index: 2;
+    }
+    .c-sub {
+      font-size: 10.5px;
+      color: var(--muted);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      position: relative;
+      z-index: 2;
+    }
+    .row-between {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-width: 0;
+      position: relative;
+      z-index: 2;
+    }
+
+    .pill-tag {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 5px 9px;
+      border-radius: var(--r-pill);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+      white-space: nowrap;
+      position: relative;
+      z-index: 2;
+      transition: transform 0.14s var(--ease);
+    }
+    .pill-tag:active { transform: translateY(1.5px) scale(0.94); }
+    .pill-tag.active {
+      background: linear-gradient(180deg, var(--accent-2), var(--accent));
+      color: #FFFFFF;
+      border-color: transparent;
+      box-shadow: 0 4px 12px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+    }
+
+    /* Quick Charge Energy Bar */
+    .qc-bar {
+      width: 100%;
+      height: 24px;
+      border-radius: var(--r-pill);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 2px;
+      position: relative;
+      overflow: hidden;
+      z-index: 2;
+      box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.24);
+    }
+    .qc-fill {
+      height: 100%;
+      border-radius: var(--r-pill);
+      background: linear-gradient(90deg, var(--accent-deep), var(--accent), var(--accent-2));
+      position: relative;
+      overflow: hidden;
+      transition: width 0.28s var(--ease);
+      box-shadow: 0 0 12px var(--accent-glow), inset 0 1.5px 1px rgba(255, 255, 255, 0.55);
+    }
+    .qc-fill::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.42), transparent);
+      animation: energyFlow 2.2s linear infinite;
+    }
+    @keyframes energyFlow {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+    [data-theme="signal"] .qc-fill {
+      background: repeating-linear-gradient(90deg, #E8E8EC 0 6px, transparent 6px 9px);
+      box-shadow: none;
+    }
+    [data-theme="arcade"] .qc-fill {
+      background: repeating-linear-gradient(90deg, #2EC4B6 0 7px, #121629 7px 9px);
+      box-shadow: none;
+    }
+    [data-theme="backstage"] .qc-fill {
+      background: linear-gradient(90deg, #00C8FF, #FFE600);
+      box-shadow: none;
+    }
+    .qc-val {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #FFFFFF;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.72);
+    }
+    [data-theme="backstage"] .qc-val { color: #111111; text-shadow: 1px 1px 0 #FFE600; }
+
+    /* 2-Tier Info Perangkat Card */
+    .spec-card {
+      margin-top: 11px;
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .spec-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+      position: relative;
+      z-index: 2;
+    }
+    .spec-strip {
+      width: 100%;
+      text-align: left;
+      padding: 9px 11px;
+      border-radius: calc(var(--radius) * 0.55);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      min-width: 0;
+      position: relative;
+      z-index: 2;
+      transition: transform 0.14s var(--ease);
+    }
+    .spec-strip:active { transform: translateY(1.5px) scale(0.985); }
+    .spec-lbl {
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .spec-kval {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .spec-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      position: relative;
+      z-index: 2;
+    }
+    .spec-cell {
+      text-align: left;
+      padding: 9px 10px;
+      border-radius: calc(var(--radius) * 0.55);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      cursor: pointer;
+      min-width: 0;
+      transition: transform 0.16s var(--ease);
+    }
+    .spec-cell:active { transform: translateY(1.5px) scale(0.97); }
+    .spec-val {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: var(--r-pill);
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent-glow);
+      flex-shrink: 0;
+    }
+
+    /* =========================================================================
+       6. TACTILE 3D SWITCHES
+       ========================================================================= */
+    .sw-lg {
+      width: 90px;
+      height: 42px;
+      border-radius: var(--r-pill);
+      border: var(--bw) solid var(--border);
+      background: var(--track-off);
+      padding: 4px;
+      position: relative;
+      z-index: 2;
+      display: inline-flex;
+      align-items: center;
+      cursor: pointer;
+      box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.32), 0 2px 0 rgba(255, 255, 255, 0.12);
+      transition: all 0.24s var(--ease);
+    }
+    .sw-lg:active { transform: translateY(2px) scale(0.95); }
+    .sw-lg[aria-checked="true"] {
+      background: linear-gradient(180deg, var(--accent-2) 0%, var(--accent) 60%, var(--accent-deep) 100%);
+      box-shadow: 0 8px 20px var(--accent-glow), inset 0 2px 3px rgba(255, 255, 255, 0.55), inset 0 -2px 4px rgba(0, 0, 0, 0.22);
+    }
+    [data-theme="signal"] .sw-lg[aria-checked="true"] { background: var(--track-off); border-color: #D71921; box-shadow: 0 0 12px rgba(215, 25, 33, 0.3); }
+    [data-theme="backstage"] .sw-lg[aria-checked="true"] { background: #FF2E88; border: 2.5px solid #111; box-shadow: 3px 3px 0 #111; }
+    .sw-lg-txt {
+      position: absolute;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--muted);
+      right: 13px;
+      pointer-events: none;
+    }
+    .sw-lg[aria-checked="true"] .sw-lg-txt { color: #FFFFFF; left: 14px; right: auto; }
+    [data-theme="signal"] .sw-lg[aria-checked="true"] .sw-lg-txt { color: var(--text); }
+    .sw-lg-orb {
+      width: 32px;
+      height: 32px;
+      border-radius: var(--r-pill);
+      background: radial-gradient(circle at 32% 28%, #FFFFFF 0%, #EAF7FF 62%, #B8E2FF 100%);
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.34), inset 0 2px 3px #FFFFFF;
+      transform: translateX(0);
+      transition: transform 0.24s var(--ease);
+    }
+    .sw-lg[aria-checked="true"] .sw-lg-orb { transform: translateX(48px); }
+    [data-theme="signal"] .sw-lg-orb { background: #D71921; box-shadow: 0 0 12px #D71921; }
+    [data-theme="arcade"] .sw-lg-orb { background: var(--accent); border: 2px solid #FFFFFF; }
+    [data-theme="backstage"] .sw-lg-orb { background: #FFFFFF; border: 2.5px solid #111111; }
+
+    .sw-sm {
+      width: 44px;
+      height: 24px;
+      border-radius: var(--r-pill);
+      border: 1px solid var(--border);
+      background: var(--track-off);
+      padding: 2px;
+      position: relative;
+      z-index: 2;
+      display: inline-flex;
+      align-items: center;
+      flex-shrink: 0;
+      cursor: pointer;
+      box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.28);
+      transition: all 0.22s var(--ease);
+    }
+    .sw-sm:active { transform: scale(0.92); }
+    .sw-sm[aria-checked="true"] {
+      background: linear-gradient(180deg, var(--accent-2), var(--accent));
+      box-shadow: 0 4px 12px var(--accent-glow), inset 0 1.5px 2px rgba(255, 255, 255, 0.48);
+    }
+    [data-theme="signal"] .sw-sm[aria-checked="true"] { background: var(--track-off); border-color: #D71921; }
+    [data-theme="backstage"] .sw-sm[aria-checked="true"] { background: #FF2E88; border: 2px solid #111; }
+    .sw-sm-orb {
+      width: 18px;
+      height: 18px;
+      border-radius: var(--r-pill);
+      background: #FFFFFF;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.34);
+      transform: translateX(0);
+      transition: transform 0.22s var(--ease);
+    }
+    .sw-sm[aria-checked="true"] .sw-sm-orb { transform: translateX(20px); }
+    [data-theme="signal"] .sw-sm-orb { background: #D71921; }
+    [data-theme="arcade"] .sw-sm-orb { background: var(--accent); border: 1.5px solid #FFFFFF; }
+    [data-theme="backstage"] .sw-sm-orb { border: 2px solid #111111; }
+
+    /* =========================================================================
+       7. FLOATING 3D PILL DOCK & MINIMIZED ACTIVITY PILL
+       ========================================================================= */
+    .console-pill {
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      bottom: 84px;
+      z-index: 38;
+      padding: 8px 12px;
+      border-radius: var(--r-pill);
+      background: var(--dock-bg);
+      border: var(--bw) solid var(--accent);
+      box-shadow: var(--shadow);
+      backdrop-filter: var(--blur-card);
+      -webkit-backdrop-filter: var(--blur-card);
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+    }
+    .console-pill.show { display: flex; }
+
+    .dock {
+      position: absolute;
+      bottom: 14px;
+      left: 14px;
+      right: 14px;
+      height: 62px;
+      z-index: 40;
+      padding: 6px;
+      border-radius: var(--r-pill);
+      background: var(--dock-bg);
+      border: var(--bw) solid var(--border);
+      box-shadow: var(--shadow);
+      backdrop-filter: var(--blur-card);
+      -webkit-backdrop-filter: var(--blur-card);
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      align-items: center;
+      overflow: hidden;
+      transform-style: preserve-3d;
+      transition: transform 0.22s var(--ease);
+    }
+    .dock-ind {
+      position: absolute;
+      top: 6px;
+      bottom: 6px;
+      left: 6px;
+      width: calc((100% - 12px) / 5);
+      border-radius: var(--r-pill);
+      background: linear-gradient(180deg, var(--accent-2), var(--accent));
+      box-shadow: 0 6px 16px var(--accent-glow), inset 0 1.5px 2px rgba(255, 255, 255, 0.52);
+      transition: transform 0.28s cubic-bezier(0.34, 1.38, 0.64, 1);
+      z-index: 0;
+    }
+    [data-theme="signal"] .dock-ind { background: transparent; border: 1.5px solid #D71921; box-shadow: 0 0 12px rgba(215, 25, 33, 0.4); }
+    [data-theme="backstage"] .dock-ind {
+      background: #FFE600;
+      border: 2px solid #111;
+      box-shadow: none;
+      clip-path: polygon(50% 0%, 64% 18%, 88% 12%, 82% 38%, 100% 50%, 82% 62%, 88% 88%, 64% 82%, 50% 100%, 36% 82%, 12% 88%, 18% 62%, 0% 50%, 18% 38%, 12% 12%, 36% 18%);
+    }
+    .dock-btn {
+      position: relative;
+      z-index: 2;
+      height: 100%;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: color 0.16s ease, transform 0.16s var(--ease);
+    }
+    .dock-btn.active { color: #FFFFFF; transform: scale(1.06); }
+    [data-theme="signal"] .dock-btn.active { color: #D71921; }
+    [data-theme="backstage"] .dock-btn.active { color: #111111; }
+
+    /* =========================================================================
+       8. COMMON CONTROLS, BOTTOM SHEETS & TYPEWRITER TOAST
+       ========================================================================= */
+    .seg-bar {
+      display: grid;
+      padding: 4px;
+      gap: 4px;
+      border-radius: var(--r-pill);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      margin-bottom: 12px;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 7px 6px;
+      border-radius: var(--r-pill);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .seg-btn.active {
+      background: linear-gradient(180deg, var(--accent-2), var(--accent));
+      color: #FFFFFF;
+      box-shadow: 0 4px 12px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+    }
+
+    .btn-primary {
+      width: 100%;
+      border: none;
+      border-radius: calc(var(--radius) * 0.55);
+      padding: 10px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #FFFFFF;
+      background: linear-gradient(180deg, var(--accent-2), var(--accent));
+      box-shadow: 0 6px 16px var(--accent-glow), inset 0 1.5px 1px rgba(255, 255, 255, 0.44);
+      cursor: pointer;
+      transition: transform 0.14s var(--ease);
+    }
+    .btn-primary:active { transform: translateY(2px) scale(0.97); }
+    .btn-ghost {
+      border: 1px solid var(--border);
+      border-radius: calc(var(--radius) * 0.55);
+      padding: 9px 12px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text);
+      background: var(--surface-2);
+      cursor: pointer;
+      text-align: center;
+      transition: transform 0.14s var(--ease);
+    }
+    .btn-ghost:active { transform: translateY(1.5px) scale(0.97); }
+    .input-box {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: calc(var(--radius) * 0.5);
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 12px;
+      outline: none;
+    }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+
+    .swatch-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+      position: relative;
+      z-index: 2;
+    }
+    .swatch-btn {
+      height: 30px;
+      border-radius: 8px;
+      border: 1.5px solid var(--border);
+      cursor: pointer;
+    }
+
+    .modal-bg {
+      position: absolute;
+      inset: 0;
+      z-index: 60;
+      background: rgba(4, 6, 12, 0.64);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      display: flex;
+      align-items: flex-end;
+      perspective: 1000px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+    }
+    .modal-bg.open { opacity: 1; pointer-events: auto; }
+    .modal-sheet {
+      width: 100%;
+      max-height: 86%;
+      background: var(--modal-bg);
+      color: var(--text);
+      border-top: var(--bw) solid var(--border);
+      border-radius: 26px 26px 0 0;
+      box-shadow: 0 -18px 46px rgba(0, 0, 0, 0.55), inset 0 1.5px 0 rgba(255, 255, 255, 0.28);
+      backdrop-filter: blur(26px) saturate(180%);
+      -webkit-backdrop-filter: blur(26px) saturate(180%);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transform-origin: bottom center;
+      transform: translateY(100%) rotateX(14deg);
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .modal-bg.open .modal-sheet { transform: translateY(0) rotateX(0deg); }
+    .modal-handle {
+      width: 38px;
+      height: 4px;
+      border-radius: 99px;
+      background: var(--muted);
+      opacity: 0.42;
+      margin: 10px auto 6px;
+      flex-shrink: 0;
+    }
+    .modal-body {
+      overflow-y: auto;
+      padding: 8px 16px 24px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .toast {
+      position: absolute;
+      top: 58px;
+      left: 14px;
+      right: 14px;
+      z-index: 80;
+      pointer-events: none;
+      padding: 10px 13px;
+      border-radius: var(--radius);
+      background: var(--modal-bg);
+      border: var(--bw) solid var(--accent);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      opacity: 0;
+      transform: translateY(-10px) scale(0.95);
+      transition: opacity 0.2s ease, transform 0.22s var(--ease);
+    }
+    .toast.show { opacity: 1; transform: translateY(0) scale(1); }
+  </style>
+</head>
+<body>
+  <div class="workspace">
+    <!-- DESKTOP QUICK PANEL (>= 860px) -->
+    <aside class="quick-panel" aria-label="Pengaturan Cepat">
+      <div class="qp-hdr">
+        <div>
+          <div style="font-size:15px; font-weight:800; letter-spacing:-0.02em;">SYNTHETICA ReV</div>
+          <div style="font-size:10.5px; color:#8291A8; margin-top:2px;">Pengaturan Cepat</div>
+        </div>
+      </div>
+
+      <div>
+        <div class="qp-lbl">Mode Layar</div>
+        <div class="qp-grid-3" id="qpModes">
+          <button class="qp-btn" data-mode="light" onclick="setMode('light')">Terang</button>
+          <button class="qp-btn active" data-mode="dark" onclick="setMode('dark')">Gelap</button>
+          <button class="qp-btn" data-mode="amoled" onclick="setMode('amoled')">Hitam Pekat</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="qp-lbl">Pilihan Tema (4)</div>
+        <div id="qpThemes" style="display:flex; flex-direction:column; gap:6px;">
+          <button class="qp-btn qp-theme-row active" data-theme="glacier" onclick="setTheme('glacier')"><span>Glacier</span><span class="qp-dot" style="background:#0A84FF;"></span></button>
+          <button class="qp-btn qp-theme-row" data-theme="signal" onclick="setTheme('signal')"><span>Signal</span><span class="qp-dot" style="background:#D71921;"></span></button>
+          <button class="qp-btn qp-theme-row" data-theme="arcade" onclick="setTheme('arcade')"><span>Arcade</span><span class="qp-dot" style="background:#2EC4B6;"></span></button>
+          <button class="qp-btn qp-theme-row" data-theme="backstage" onclick="setTheme('backstage')"><span>Backstage</span><span class="qp-dot" style="background:#FFE600;"></span></button>
+        </div>
+      </div>
+
+      <div>
+        <div class="qp-lbl">Efek 3D Interaktif</div>
+        <button id="qpTiltBtn" class="qp-btn active" style="width:100%;" onclick="toggleTilt()">Efek 3D: Aktif</button>
+      </div>
+
+      <div>
+        <div class="qp-lbl">Animasi Atas</div>
+        <div class="qp-grid-3" id="qpHero">
+          <button class="qp-btn active" data-hm="live" onclick="setHeroMode('live')">Aktif</button>
+          <button class="qp-btn" data-hm="media" onclick="setHeroMode('media')">Kustom</button>
+          <button class="qp-btn" data-hm="compact" onclick="setHeroMode('compact')">Ringkas</button>
+        </div>
+      </div>
+
+      <button class="qp-btn" style="width:100%;" onclick="resetDefaults()">Kembalikan Semula</button>
+    </aside>
+
+    <!-- MOBILE PHONE FRAME -->
+    <div id="phoneShell" class="phone-shell">
+      <canvas id="ambientStage"></canvas>
+      <div id="wpLayer" class="wp-layer"></div>
+      <div class="pattern-layer"></div>
+      <canvas id="fxCanvas"></canvas>
+
+      <div class="shell-inner">
+        <!-- Fixed Header -->
+        <header class="app-header">
+          <h1 class="brand-title">SYNTHETICA ReV</h1>
+          <div class="hdr-actions">
+            <button class="hdr-btn" onclick="openQuickSheet()" aria-label="Pilih Tema dan Mode">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="13.5" cy="6.5" r="1.2" fill="currentColor"/><circle cx="17.5" cy="10.5" r="1.2" fill="currentColor"/><circle cx="8.5" cy="7.5" r="1.2" fill="currentColor"/><circle cx="6.5" cy="12.5" r="1.2" fill="currentColor"/>
+                <path d="M12 2a10 10 0 0 0-1 19.95c1.3.13 2.2-.9 2.2-2.05 0-.52-.2-1-.52-1.36-.32-.36-.52-.84-.52-1.36 0-1.1 1-2 2.15-2H16a6 6 0 0 0 6-6c0-4.97-4.48-7.18-10-7.18z"/>
+              </svg>
+            </button>
+            <button id="hdrAvatarBtn" class="hdr-btn" onclick="openAboutModal()" aria-label="Tentang Pembuat">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="9.2" r="3"/><path d="M6.8 18.2a6.4 6.4 0 0 1 10.4 0"/>
+              </svg>
+            </button>
+          </div>
+        </header>
+
+        <!-- Running Text Strip -->
+        <div class="ticker-strip" onclick="cycleMode()" title="Ketuk untuk ganti mode layar">
+          <div class="ticker-track">
+            <span class="ticker-item">SYNTHETICA ReV  •  PROJECT INFINITY 4.3  •  ANDROID 17  •  SUSFS v2.4.0  •</span>
+            <span class="ticker-item">SYNTHETICA ReV  •  PROJECT INFINITY 4.3  •  ANDROID 17  •  SUSFS v2.4.0  •</span>
+          </div>
+        </div>
+
+        <!-- Scrollable Viewport -->
+        <main id="appScroll" class="app-scroll">
+          <!-- TAB 1: BERANDA -->
+          <section id="view-home" class="tab-view active">
+            <!-- Hero Banner (ZERO Text Inside) -->
+            <div id="heroFrame" class="hero-frame" data-tilt="1" onclick="onHeroTap(event)">
+              <canvas id="heroCanvas"></canvas>
+            </div>
+
+            <!-- Asymmetric 3D Bento Grid -->
+            <div class="bento-grid">
+              <!-- Left Tall Card: Akses Root -->
+              <div class="card-3d card-tall" data-tilt="1">
+                <div>
+                  <div class="c-title">Akses Root</div>
+                  <div id="ksuSub" class="c-sub">Aktif • Terjaga</div>
+                </div>
+                <div>
+                  <button id="ksuSw" role="switch" aria-checked="true" class="sw-lg" onclick="toggleKsu(event)">
+                    <span id="ksuSwTxt" class="sw-lg-txt">ON</span>
+                    <span class="sw-lg-orb"></span>
+                  </button>
+                </div>
+                <canvas id="waveCanvas" style="width:100%; height:62px; display:block; position:relative; z-index:2;"></canvas>
+                <div style="display:flex; gap:6px; flex-wrap:wrap; position:relative; z-index:2;">
+                  <button class="pill-tag" onclick="showToast('Akses Root sedang terlindung dan berjalan normal')">Terlindung</button>
+                  <button class="pill-tag" onclick="showToast('Kondisi sistem stabil')">Stabil</button>
+                </div>
+              </div>
+
+              <!-- Right Top Card: Mode Sembunyi -->
+              <div class="card-3d card-half" data-tilt="1">
+                <div class="row-between">
+                  <div style="min-width:0;">
+                    <div class="c-title">Mode Sembunyi</div>
+                    <div class="c-sub">SUSFS v2.4.0</div>
+                  </div>
+                  <button id="susSw" role="switch" aria-checked="true" class="sw-sm" onclick="toggleSus(event)">
+                    <span class="sw-sm-orb"></span>
+                  </button>
+                </div>
+                <div class="row-between" style="align-items:flex-end;">
+                  <button id="susPill" class="pill-tag" onclick="switchTab('privacy', event)">Tersembunyi</button>
+                  <canvas id="radarCanvas" style="width:46px; height:46px; display:block; flex-shrink:0;"></canvas>
+                </div>
+              </div>
+
+              <!-- Right Bottom Card: Isi Daya Cepat -->
+              <div class="card-3d card-half" data-tilt="1" style="cursor:pointer;" onclick="openQcModal()">
+                <div>
+                  <div class="c-title">Isi Daya Cepat</div>
+                  <div id="qcSub" class="c-sub">45W • 41°C</div>
+                </div>
+                <div class="qc-bar">
+                  <div id="qcFill" class="qc-fill" style="width:67%;"></div>
+                  <div id="qcVal" class="qc-val">45W</div>
+                </div>
+                <div class="row-between">
+                  <span id="qcModeLbl" style="font-size:10.5px; font-weight:600; color:var(--muted);">Seimbang</span>
+                  <button id="qcSw" role="switch" aria-checked="true" class="sw-sm" onclick="event.stopPropagation(); toggleQc(event)">
+                    <span class="sw-sm-orb"></span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Full-Width Clean 2-Tier Info Perangkat Card -->
+            <div class="card-3d spec-card" data-tilt="1">
+              <div class="spec-hdr">
+                <div style="display:flex; align-items:center; gap:7px; min-width:0;">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
+                    <rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/>
+                    <path d="M9 1v4M15 1v4M9 19v4M15 19v4M19 9h4M19 15h4M1 9h4M1 15h4"/>
+                  </svg>
+                  <span class="c-title" style="font-size:12.5px;">Info Perangkat</span>
+                </div>
+                <button class="pill-tag" onclick="copyAllSpecs()">Salin</button>
+              </div>
+
+              <!-- Tier 1: Full-width Kernel -->
+              <button class="spec-strip" onclick="copyText('Kernel: 4.14.357-openela-mockingbird')">
+                <div style="min-width:0; flex:1;">
+                  <div class="spec-lbl">Kernel</div>
+                  <div class="spec-kval">4.14.357-openela-mockingbird</div>
+                </div>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
+                  <rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                </svg>
+              </button>
+
+              <!-- Tier 2: Symmetrical 2x2 Grid -->
+              <div class="spec-grid">
+                <button class="spec-cell" onclick="copyText('Sistem ROM: Project Infinity 4.3')">
+                  <span class="spec-lbl">Sistem ROM</span>
+                  <span class="spec-val">Project Infinity 4.3</span>
+                </button>
+                <button class="spec-cell" onclick="copyText('Versi Android: Android 17 (CinnamonBun)')">
+                  <span class="spec-lbl">Versi Android</span>
+                  <span class="spec-val">Android 17 (CinnamonBun)</span>
+                </button>
+                <button class="spec-cell" onclick="copyText('Pelindung: SUSFS v2.4.0')">
+                  <span class="spec-lbl">Pelindung</span>
+                  <span class="spec-val">SUSFS v2.4.0</span>
+                </button>
+                <button class="spec-cell" onclick="copyText('Status: Aktif • Aman')">
+                  <span class="spec-lbl">Status</span>
+                  <span class="spec-val"><span class="live-dot"></span>Aktif • Aman</span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB 2: APLIKASI -->
+          <section id="view-apps" class="tab-view"></section>
+
+          <!-- TAB 3: MODUL -->
+          <section id="view-modules" class="tab-view"></section>
+
+          <!-- TAB 4: PRIVASI -->
+          <section id="view-privacy" class="tab-view"></section>
+
+          <!-- TAB 5: SETELAN -->
+          <section id="view-settings" class="tab-view"></section>
+        </main>
+
+        <!-- Minimized Floating Activity Pill -->
+        <div id="consolePill" class="console-pill" onclick="openActionModal(state.minConsoleName)">
+          <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+            <span class="live-dot"></span>
+            <span id="consolePillTxt" style="font-size:11px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Sedang berjalan...</span>
+          </div>
+          <button class="pill-tag" onclick="event.stopPropagation(); closeConsolePill();">✕</button>
+        </div>
+
+        <!-- Floating 3D Pill Dock (5 Tabs) -->
+        <nav class="dock" data-tilt="1" aria-label="Navigasi Utama">
+          <div id="dockInd" class="dock-ind" style="transform:translateX(0%);"></div>
+          <button class="dock-btn active" data-tab="home" onclick="switchTab('home', event)" aria-label="Beranda">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4.5v-6h3v6H18a1 1 0 0 0 1-1V9.5"/></svg>
+          </button>
+          <button class="dock-btn" data-tab="apps" onclick="switchTab('apps', event)" aria-label="Aplikasi">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          </button>
+          <button class="dock-btn" data-tab="modules" onclick="switchTab('modules', event)" aria-label="Modul">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg>
+          </button>
+          <button class="dock-btn" data-tab="privacy" onclick="switchTab('privacy', event)" aria-label="Privasi">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12c2-4.5 6-7 10-7s8 2.5 10 7c-2 4.5-6 7-10 7S4 16.5 2 12z"/><circle cx="9" cy="12" r="2"/><circle cx="15" cy="12" r="2"/></svg>
+          </button>
+          <button class="dock-btn" data-tab="settings" onclick="switchTab('settings', event)" aria-label="Setelan">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          </button>
+        </nav>
+
+        <!-- Bottom Sheet Modal -->
+        <div id="modalBg" class="modal-bg" onclick="if(event.target.id==='modalBg') closeModal()">
+          <div class="modal-sheet">
+            <div class="modal-handle"></div>
+            <div id="modalBody" class="modal-body"></div>
+          </div>
+        </div>
+
+        <!-- Animated Typewriter Top Toast -->
+        <div id="toast" class="toast">
+          <span class="live-dot"></span>
+          <div id="toastTxt" style="font-size:12px; font-weight:600; min-width:0; word-break:break-word;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       1. APPLICATION STATE (4 NON-TECHNICAL THEMES, CLEAN INDONESIAN COPY)
+       ========================================================================= */
+    const TABS = ['home', 'apps', 'modules', 'privacy', 'settings'];
+    const THEMES = [
+      { id: 'glacier',   name: 'Glacier',   desc: 'Kaca biru elektrik jernih' },
+      { id: 'signal',    name: 'Signal',    desc: 'Monokrom rapi aksen merah' },
+      { id: 'arcade',    name: 'Arcade',    desc: 'Gaya konsol klasik 16-bit' },
+      { id: 'backstage', name: 'Backstage', desc: 'Poster komik penuh warna' }
+    ];
+    const WP_PRESETS = [
+      'linear-gradient(135deg, #091833 0%, #0A4D9C 50%, #061326 100%)',
+      'linear-gradient(135deg, #1A1A22 0%, #3A151A 55%, #111116 100%)',
+      'linear-gradient(135deg, #102030 0%, #1F5B58 55%, #0E1624 100%)',
+      'linear-gradient(135deg, #2D1838 0%, #7A1E4E 55%, #181326 100%)'
+    ];
+
+    const state = {
+      tab: 'home', theme: 'glacier', mode: 'dark',
+      tilt: true, depth: 'Sedang',
+      heroMode: 'live', heroMedia: null,
+      wpOpacity: 25, wpBlur: 0,
+      avatar: null, minConsoleName: '',
+      ksu: true, susfs: true,
+      qc: { on: true, watt: 45, limit: 85, thermal: true, direct: false, resetReboot: true, temp: 41 },
+      appSearch: '', appFilter: 'Semua',
+      apps: [
+        { id: 'termux', name: 'Termux', sub: 'Terminal perintah', root: true, hidden: false, rule: 'Akses Penuh' },
+        { id: 'mt', name: 'MT Manager', sub: 'Pengelola berkas', root: true, hidden: false, rule: 'Akses Penuh' },
+        { id: 'swift', name: 'Swift Backup', sub: 'Cadangan aplikasi', root: true, hidden: false, rule: 'Akses Penuh' },
+        { id: 'adaway', name: 'AdAway', sub: 'Pemblokir iklan', root: true, hidden: false, rule: 'Standar' },
+        { id: 'bank', name: 'Mobile Banking', sub: 'Layanan perbankan', root: false, hidden: true, rule: 'Sembunyikan Total' },
+        { id: 'game', name: 'Game Booster', sub: 'Pengoptimal permainan', root: false, hidden: true, rule: 'Sembunyikan Total' }
+      ],
+      modTab: 'installed', hubCat: 'Semua', hubSearch: '', linkUrl: '',
+      modules: [
+        { id: 'm1', name: 'Pelindung SUSFS v2.4.0', ver: 'v2.4.0', desc: 'Menjaga jejak root tetap tersembunyi di seluruh aplikasi.', on: true },
+        { id: 'm2', name: 'Penguat Kinerja Harian', ver: 'v1.8', desc: 'Menstabilkan suhu dan kelancaran sistem saat dipakai.', on: true },
+        { id: 'm3', name: 'Penjaga Privasi Aplikasi', ver: 'v2.1', desc: 'Melindungi aplikasi perbankan agar selalu berjalan lancar.', on: true },
+        { id: 'm4', name: 'Penyaring Iklan Sistem', ver: 'v6.1', desc: 'Menghilangkan iklan mengganggu di dalam aplikasi.', on: true }
+      ],
+      hub: [
+        { id: 'h1', name: 'Perisai Privasi Otomatis', ver: 'v2.4', cat: 'Privasi', desc: 'Menyelaraskan daftar aplikasi tersembunyi secara otomatis.', detail: '• Pembaruan dukungan Android 17\n• Peningkatan kecepatan pindai otomatis', st: 'idle', pct: 0 },
+        { id: 'h2', name: 'Penghemat Daya Pintar', ver: 'v1.9', cat: 'Kinerja', desc: 'Mengurangi konsumsi baterai saat layar sedang mati.', detail: '• Lebih hemat hingga 15% saat siaga\n• Aman untuk notifikasi pesan', st: 'idle', pct: 0 },
+        { id: 'h3', name: 'Paket Ikon & Font Halus', ver: 'v3.0', cat: 'Tampilan', desc: 'Memperhalus tampilan huruf dan ikon di seluruh layar.', detail: '• Mendukung mode Terang dan Gelap\n• Ukuran berkas sangat ringan', st: 'idle', pct: 0 },
+        { id: 'h4', name: 'Jalur Cepat Nusantara', ver: 'v1.5', cat: 'Jaringan', desc: 'Mempercepat koneksi dan menjaga kestabilan jalur pribadi.', detail: '• Latensi lebih rendah\n• Pengaturan otomatis tanpa ribet', st: 'idle', pct: 0 }
+      ],
+      privTab: 'hide',
+      hide: { rootTrace: true, sysFolder: true, appList: true },
+      disguise: { model: 'Pixel 9 Pro', syncTz: true, softLoc: true, checked: true },
+      net: { privateRoute: true, autoLock: true, blockAds: true, loc: 'Singapura', bankDirect: true, browserPriv: true, mediaPriv: true },
+      sys: { perf: 'Seimbang', cloakApp: false, bootProtect: true }
+    };
+
+    function swSmHtml(on, onclickCode) {
+      return `<button role="switch" aria-checked="${on}" class="sw-sm" onclick="event.stopPropagation(); spawnParticles(event); ${onclickCode}"><span class="sw-sm-orb"></span></button>`;
+    }
+
+    /* =========================================================================
+       2. GLOBAL 3D TILT + GLARE ENGINE
+       ========================================================================= */
+    function init3DEngine() {
+      const shell = document.getElementById('phoneShell');
+      if (!shell) return;
+      let activeEl = null;
+
+      function applyTilt(el, clientX, clientY) {
+        if (!state.tilt || !el) return;
+        const r = el.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        const px = (clientX - r.left) / r.width;
+        const py = (clientY - r.top) / r.height;
+        const maxDeg = state.depth === 'Halus' ? 4 : state.depth === 'Kuat' ? 11 : 7;
+        const rx = (0.5 - py) * maxDeg * 2;
+        const ry = (px - 0.5) * maxDeg * 2;
+        el.style.transform = `perspective(900px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) translateZ(8px)`;
+        el.style.setProperty('--gx', (px * 100).toFixed(1) + '%');
+        el.style.setProperty('--gy', (py * 100).toFixed(1) + '%');
+        el.style.setProperty('--glare-op', '1');
+      }
+
+      function clearTilt(el) {
+        if (!el) return;
+        el.style.transform = '';
+        el.style.setProperty('--glare-op', '0');
+      }
+
+      shell.addEventListener('pointermove', (e) => {
+        if (!state.tilt) return;
+        const target = e.target.closest('[data-tilt="1"]');
+        if (activeEl && activeEl !== target) clearTilt(activeEl);
+        activeEl = target;
+        if (target) applyTilt(target, e.clientX, e.clientY);
+      });
+
+      shell.addEventListener('pointerleave', () => {
+        if (activeEl) { clearTilt(activeEl); activeEl = null; }
+      });
+    }
+
+    /* =========================================================================
+       3. THEME-MATCHED MICRO PARTICLE BURST
+       ========================================================================= */
+    const particles = [];
+    function spawnParticles(e) {
+      try {
+        const sc = document.getElementById('phoneShell');
+        if (!sc) return;
+        const r = sc.getBoundingClientRect();
+        const x = e && e.clientX ? e.clientX - r.left : r.width / 2;
+        const y = e && e.clientY ? e.clientY - r.top : r.height / 2;
+        const cols = state.theme === 'glacier' ? ['#0A84FF', '#38BDF8', '#FFFFFF']
+          : state.theme === 'signal' ? ['#D71921', '#FFFFFF']
+          : state.theme === 'arcade' ? ['#2EC4B6', '#FFD166', '#FF4D6D']
+          : ['#FFE600', '#FF2E88', '#00C8FF'];
+        for (let i = 0; i < 10; i++) {
+          const a = (i / 10) * Math.PI * 2 + Math.random() * 0.4;
+          const sp = 1.6 + Math.random() * 2.2;
+          particles.push({
+            x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 0.6,
+            life: 1, col: cols[i % cols.length],
+            mode: state.theme === 'glacier' ? 'ring' : state.theme === 'arcade' ? 'sq' : state.theme === 'backstage' ? 'star' : 'dot'
+          });
+        }
+      } catch (err) {}
+    }
+
+    function drawParticles() {
+      const c = document.getElementById('fxCanvas');
+      if (!c) return;
+      const r = c.getBoundingClientRect();
+      if (!r.width) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const cw = Math.round(r.width * dpr), ch = Math.round(r.height * dpr);
+      if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
+      const ctx = c.getContext('2d');
+      if (!ctx) return;
+      ctx.save(); ctx.scale(dpr, dpr); ctx.clearRect(0, 0, r.width, r.height);
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.life -= 0.038;
+        if (p.life <= 0) { particles.splice(i, 1); continue; }
+        p.x += p.vx; p.y += p.vy; p.vy += 0.07;
+        ctx.globalAlpha = Math.max(0, p.life);
+        if (p.mode === 'ring') {
+          ctx.strokeStyle = p.col; ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.arc(p.x, p.y, (1 - p.life) * 10 + 2, 0, Math.PI * 2); ctx.stroke();
+        } else if (p.mode === 'sq') {
+          ctx.fillStyle = p.col; ctx.fillRect(Math.round(p.x), Math.round(p.y), 4, 4);
+        } else if (p.mode === 'star') {
+          ctx.fillStyle = p.col; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.life * 4);
+          ctx.fillRect(-3, -3, 6, 6); ctx.restore();
+        } else {
+          ctx.fillStyle = p.col;
+          ctx.beginPath(); ctx.arc(p.x, p.y, 3.8 * p.life, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    /* =========================================================================
+       4. AMBIENT BACKDROP + 4 HERO BANNERS (ZERO TEXT) + WAVEFORM + RADAR
+       ========================================================================= */
+    const anim = { t: 0, tapT: -10, pxOff: document.createElement('canvas') };
+    anim.pxOff.width = 180; anim.pxOff.height = 86;
+
+    function drawAmbientStage() {
+      const c = document.getElementById('ambientStage');
+      if (!c) return;
+      const r = c.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      const cw = Math.round(r.width), ch = Math.round(r.height);
+      if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
+      const ctx = c.getContext('2d');
+      if (!ctx) return;
+      ctx.clearRect(0, 0, cw, ch);
+
+      if (state.theme !== 'glacier' || state.mode === 'amoled') return;
+      const t = anim.t;
+      const orbs = state.mode === 'light'
+        ? [
+            { x: cw * (0.24 + Math.sin(t * 0.35) * 0.16), y: ch * (0.20 + Math.cos(t * 0.28) * 0.10), rad: cw * 0.56, col: 'rgba(10, 132, 255, 0.24)' },
+            { x: cw * (0.78 + Math.cos(t * 0.30) * 0.14), y: ch * (0.52 + Math.sin(t * 0.32) * 0.12), rad: cw * 0.52, col: 'rgba(56, 189, 248, 0.26)' },
+            { x: cw * (0.42 + Math.sin(t * 0.24) * 0.18), y: ch * (0.82 + Math.cos(t * 0.26) * 0.08), rad: cw * 0.50, col: 'rgba(120, 195, 255, 0.22)' }
+          ]
+        : [
+            { x: cw * (0.24 + Math.sin(t * 0.35) * 0.18), y: ch * (0.18 + Math.cos(t * 0.28) * 0.10), rad: cw * 0.62, col: 'rgba(10, 132, 255, 0.42)' },
+            { x: cw * (0.80 + Math.cos(t * 0.30) * 0.15), y: ch * (0.48 + Math.sin(t * 0.32) * 0.12), rad: cw * 0.55, col: 'rgba(56, 189, 248, 0.30)' },
+            { x: cw * (0.38 + Math.sin(t * 0.22) * 0.18), y: ch * (0.84 + Math.cos(t * 0.25) * 0.08), rad: cw * 0.56, col: 'rgba(30, 58, 138, 0.38)' }
+          ];
+      orbs.forEach(o => {
+        const g = ctx.createRadialGradient(o.x, o.y, 10, o.x, o.y, o.rad);
+        g.addColorStop(0, o.col); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, cw, ch);
+      });
+    }
+
+    function onHeroTap(e) {
+      anim.tapT = anim.t;
+      spawnParticles(e);
+    }
+
+    function drawHero() {
+      if (state.heroMode !== 'live' || state.heroMedia) return;
+      const c = document.getElementById('heroCanvas');
+      if (!c) return;
+      const r = c.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const cw = Math.round(r.width * dpr), ch = Math.round(r.height * dpr);
+      if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
+      const ctx = c.getContext('2d');
+      if (!ctx) return;
+
+      const W = r.width, H = r.height, t = anim.t, dt = t - anim.tapT;
+      const burst = (dt >= 0 && dt < 0.65) ? (1 - dt / 0.65) : 0;
+      const isLight = state.mode === 'light', isAmoled = state.mode === 'amoled';
+
+      ctx.save(); ctx.scale(dpr, dpr);
+
+      if (state.theme === 'glacier') {
+        /* 1. GLACIER: Folding Crystal Glass Ribbon (ZERO TEXT) */
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        if (isLight) { bg.addColorStop(0, '#EAF2FC'); bg.addColorStop(1, '#D3E5FA'); }
+        else if (isAmoled) { bg.addColorStop(0, '#000000'); bg.addColorStop(1, '#020712'); }
+        else { bg.addColorStop(0, '#050914'); bg.addColorStop(1, '#0A162E'); }
+        ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+        const frost = state.susfs ? 0.76 : 1.0;
+        const ph = t * (state.ksu ? 0.92 : 0.16);
+
+        const glow = ctx.createRadialGradient(W * 0.5, H * 0.5, 8, W * 0.5, H * 0.5, W * 0.48);
+        glow.addColorStop(0, 'rgba(10, 132, 255, 0.34)'); glow.addColorStop(0.55, 'rgba(56, 189, 248, 0.12)'); glow.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+
+        for (let layer = 0; layer < 2; layer++) {
+          const topP = [], botP = [];
+          const off = layer * 0.9;
+          for (let i = 0; i <= 40; i++) {
+            const u = i / 40, x = -12 + u * (W + 24);
+            const yMid = H * 0.52 + Math.sin(u * Math.PI * 2.1 - ph + off) * (24 + burst * 10);
+            const thick = (layer === 0 ? 13 : 8) + Math.sin(u * Math.PI * 2.6 + ph + off) * 9;
+            topP.push({ x, y: yMid - thick });
+            botP.push({ x, y: yMid + thick });
+          }
+          ctx.beginPath();
+          ctx.moveTo(topP[0].x, topP[0].y);
+          for (let i = 1; i <= 40; i++) ctx.lineTo(topP[i].x, topP[i].y);
+          for (let i = 40; i >= 0; i--) ctx.lineTo(botP[i].x, botP[i].y);
+          ctx.closePath();
+
+          const g = ctx.createLinearGradient(0, 0, W, H);
+          g.addColorStop(0, `rgba(224, 244, 255, ${(layer === 0 ? 0.28 : 0.16) * frost})`);
+          g.addColorStop(0.45, `rgba(10, 132, 255, ${(layer === 0 ? 0.34 : 0.20) * frost})`);
+          g.addColorStop(1, `rgba(56, 189, 248, ${(layer === 0 ? 0.30 : 0.18) * frost})`);
+          ctx.fillStyle = g; ctx.fill();
+
+          ctx.beginPath();
+          for (let i = 0; i <= 40; i++) { if (i === 0) ctx.moveTo(topP[i].x, topP[i].y); else ctx.lineTo(topP[i].x, topP[i].y); }
+          ctx.strokeStyle = isLight ? 'rgba(10,132,255,0.68)' : `rgba(255,255,255,${(layer === 0 ? 0.94 : 0.55) * frost})`;
+          ctx.lineWidth = layer === 0 ? 1.8 : 1.0; ctx.stroke();
+
+          ctx.beginPath();
+          for (let i = 0; i <= 40; i++) { if (i === 0) ctx.moveTo(botP[i].x, botP[i].y); else ctx.lineTo(botP[i].x, botP[i].y); }
+          ctx.strokeStyle = `rgba(56,189,248,${(layer === 0 ? 0.88 : 0.45) * frost})`;
+          ctx.lineWidth = 1.4; ctx.stroke();
+        }
+
+      } else if (state.theme === 'signal') {
+        /* 2. SIGNAL: Minimalist Dotted EKG Line + Pulsing Red Center Orb (ZERO TEXT) */
+        ctx.fillStyle = isAmoled ? '#000000' : (!isLight ? '#0B0D12' : '#EFEFE9');
+        ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = !isLight ? 'rgba(255,255,255,0.10)' : 'rgba(17,17,19,0.12)';
+        for (let y = 12; y < H; y += 16) for (let x = 12; x < W; x += 16) ctx.fillRect(x, y, 1.5, 1.5);
+
+        const midY = H * 0.5, amp = state.ksu ? (26 + burst * 12) : 2;
+        const dotCol = !isLight ? '#F2F4F8' : '#111113';
+        for (let x = 10; x < W - 10; x += 4.5) {
+          const nx = (x / W) * 2 - 1;
+          const env = Math.exp(-Math.pow((nx + 0.34) * 5, 2)) + Math.exp(-Math.pow((nx - 0.34) * 5, 2));
+          ctx.fillStyle = dotCol; ctx.globalAlpha = 0.25 + env * 0.75;
+          ctx.beginPath(); ctx.arc(x, midY + Math.sin(x * 0.14 - t * 5) * env * amp, 1.4, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        const gr = 18 + Math.sin(t * 4) * 4 + burst * 10;
+        const lg = ctx.createRadialGradient(W * 0.5, midY, 2, W * 0.5, midY, gr);
+        lg.addColorStop(0, 'rgba(215,25,33,0.95)'); lg.addColorStop(1, 'rgba(215,25,33,0)');
+        ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(W * 0.5, midY, gr, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#FF3B43'; ctx.beginPath(); ctx.arc(W * 0.5, midY, 4.4, 0, Math.PI * 2); ctx.fill();
+
+      } else if (state.theme === 'arcade') {
+        /* 3. ARCADE: 180x86 Nearest-Neighbor Cyber-Cat Mascot at Mini Terminal (ZERO TEXT) */
+        const oc = anim.pxOff, o = oc.getContext('2d');
+        if (o) {
+          o.imageSmoothingEnabled = false;
+          const bgCol = isAmoled ? '#000000' : (!isLight ? '#14192E' : '#DCE3C8');
+          const inkCol = !isLight ? '#2EC4B6' : '#1D2238';
+          const hiCol = !isLight ? '#FFD166' : '#FF4D6D';
+          o.fillStyle = bgCol; o.fillRect(0, 0, 180, 86);
+          o.fillStyle = inkCol; o.fillRect(32, 66, 116, 2);
+          o.fillRect(98, 44, 26, 20); o.fillStyle = bgCol; o.fillRect(100, 46, 22, 14);
+          if (state.ksu) {
+            o.fillStyle = inkCol; o.fillRect(102, 48, 12, 2);
+            o.fillRect(102, 52, 4 + (Math.floor(t * 10) % 14), 2);
+            o.fillRect(102, 56, 8, 2);
+          }
+          const jump = burst > 0 ? -Math.round(Math.sin(burst * Math.PI) * 12) : 0;
+          const cx = 64, cy = 44 + jump;
+          o.fillStyle = inkCol;
+          o.fillRect(cx + 2, cy, 3, 3); o.fillRect(cx + 13, cy, 3, 3);
+          o.fillRect(cx + 2, cy + 3, 14, 10); o.fillRect(cx + 3, cy + 13, 12, 9);
+          o.fillRect(cx + 15, cy + 16 + (state.ksu ? Math.floor(t * 8) % 2 : 0), 5, 2);
+          o.fillStyle = hiCol; o.fillRect(cx + 4, cy + 6, 10, 3);
+          if (state.susfs) {
+            o.fillStyle = '#00C8FF'; o.fillRect(cx - 14, cy + 5, 9, 12);
+            o.fillStyle = bgCol; o.fillRect(cx - 12, cy + 7, 5, 8);
+          }
+          if (state.qc.on) {
+            o.fillStyle = Math.floor(t * 6) % 2 === 0 ? '#FFD166' : inkCol;
+            o.fillRect(128, 52, 6, 2); o.fillRect(132, 48, 2, 6); o.fillRect(134, 48, 6, 2);
+          }
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(oc, 0, 0, W, H);
+        }
+
+      } else {
+        /* 4. BACKSTAGE: Widescreen Comic Stealth Visor Cut-In (ZERO TEXT) */
+        const t12 = Math.floor(t * 12) / 12;
+        ctx.fillStyle = '#09090D'; ctx.fillRect(0, 0, W, H);
+        ctx.save(); ctx.translate(W * 0.5, H * 0.54);
+        for (let i = 0; i < 14; i++) {
+          const a = (i / 14) * Math.PI * 2 + burst * 0.15;
+          ctx.fillStyle = i % 3 === 0 ? 'rgba(255,46,136,0.26)' : (i % 3 === 1 ? 'rgba(255,230,0,0.16)' : 'rgba(0,200,255,0.16)');
+          ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * W, Math.sin(a) * W);
+          ctx.lineTo(Math.cos(a + 0.07) * W, Math.sin(a + 0.07) * W); ctx.closePath(); ctx.fill();
+        }
+        ctx.restore();
+
+        const cx = W * 0.5, cy = H * 0.56 + (state.ksu ? Math.sin(t12 * 3) * 2 : 0);
+        ctx.save(); ctx.translate(cx, cy);
+        ctx.fillStyle = '#151720'; ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(-58, 54); ctx.lineTo(-66, -8); ctx.lineTo(-46, -48); ctx.lineTo(0, -56);
+        ctx.lineTo(46, -48); ctx.lineTo(66, -8); ctx.lineTo(58, 54); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+        ctx.fillStyle = '#07080C'; ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(-46, -14); ctx.lineTo(0, -6); ctx.lineTo(46, -14);
+        ctx.lineTo(38, 14); ctx.lineTo(0, 6); ctx.lineTo(-38, 14); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+        ctx.save(); ctx.clip();
+        const vg = ctx.createLinearGradient(-46, -14, 46, 14);
+        vg.addColorStop(0, '#00C8FF'); vg.addColorStop(0.5, '#FF2E88'); vg.addColorStop(1, '#FFE600');
+        ctx.fillStyle = vg; ctx.globalAlpha = state.ksu ? 0.92 : 0.30; ctx.fillRect(-50, -20, 100, 40);
+        ctx.globalAlpha = 0.85; ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath(); ctx.moveTo(-30, -20); ctx.lineTo(-16, -20); ctx.lineTo(-28, 20); ctx.lineTo(-42, 20); ctx.closePath(); ctx.fill();
+        if (state.susfs) {
+          const sx = ((t12 * 110) % 120) - 60;
+          ctx.fillStyle = 'rgba(0,200,255,0.82)'; ctx.fillRect(sx, -20, 8, 40);
+        }
+        ctx.restore();
+
+        if (state.qc.on || burst > 0.1) {
+          ctx.strokeStyle = '#FFE600'; ctx.lineWidth = 2.4;
+          ctx.beginPath(); ctx.moveTo(-68, 8); ctx.lineTo(-82, 0); ctx.lineTo(-76, 14); ctx.lineTo(-90, 10); ctx.stroke();
+          ctx.strokeStyle = '#00C8FF';
+          ctx.beginPath(); ctx.moveTo(68, 8); ctx.lineTo(82, 0); ctx.lineTo(76, 14); ctx.lineTo(90, 10); ctx.stroke();
+        }
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    function drawWave() {
+      const c = document.getElementById('waveCanvas');
+      if (!c) return;
+      const r = c.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const cw = Math.round(r.width * dpr), ch = Math.round(r.height * dpr);
+      if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
+      const ctx = c.getContext('2d');
+      if (!ctx) return;
+
+      const W = r.width, H = r.height, t = anim.t * 2.4, amp = state.ksu ? 1 : 0.12;
+      ctx.save(); ctx.scale(dpr, dpr); ctx.clearRect(0, 0, W, H);
+
+      if (state.theme === 'signal' || state.theme === 'arcade') {
+        const bars = state.theme === 'signal' ? 14 : 10;
+        const bw = (W - (bars - 1) * 3) / bars;
+        for (let i = 0; i < bars; i++) {
+          const h = Math.max(5, (18 + Math.sin(t + i * 0.65) * 14 + Math.cos(t * 0.8 - i) * 6) * amp);
+          ctx.fillStyle = state.theme === 'signal' ? (i > 10 ? '#D71921' : '#8E93A2') : (i > 6 ? '#FFD166' : '#2EC4B6');
+          ctx.fillRect(i * (bw + 3), H - h, bw, h);
+        }
+      } else if (state.theme === 'backstage') {
+        ctx.strokeStyle = '#00C8FF'; ctx.lineWidth = 3; ctx.beginPath();
+        for (let i = 0; i <= 14; i++) {
+          const x = (i / 14) * W + 2, y = H * 0.5 + (i % 2 === 0 ? 1 : -1) * (10 + Math.sin(t * 2 + i) * 8) * amp + 2;
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.strokeStyle = state.mode === 'light' ? '#111111' : '#FFFFFF'; ctx.lineWidth = 2.5; ctx.beginPath();
+        for (let i = 0; i <= 14; i++) {
+          const x = (i / 14) * W, y = H * 0.5 + (i % 2 === 0 ? 1 : -1) * (10 + Math.sin(t * 2 + i) * 8) * amp;
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      } else {
+        ctx.strokeStyle = '#38BDF8';
+        ctx.shadowColor = 'rgba(10,132,255,0.72)';
+        ctx.shadowBlur = 8;
+        ctx.lineWidth = 2.3; ctx.beginPath();
+        for (let i = 0; i <= 28; i++) {
+          const x = (i / 28) * W;
+          const y = H * 0.55 - (Math.sin(i * 0.36 + t * 0.8) * 12 + Math.cos(i * 0.7 - t * 0.5) * 6) * amp;
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawRadar() {
+      const c = document.getElementById('radarCanvas');
+      if (!c) return;
+      const r = c.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const cw = Math.round(r.width * dpr), ch = Math.round(r.height * dpr);
+      if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
+      const ctx = c.getContext('2d');
+      if (!ctx) return;
+
+      const W = r.width, H = r.height, cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.44;
+      const col = state.theme === 'glacier' ? '#38BDF8'
+        : state.theme === 'signal' ? '#D71921'
+        : state.theme === 'arcade' ? '#2EC4B6' : '#00C8FF';
+
+      ctx.save(); ctx.scale(dpr, dpr); ctx.clearRect(0, 0, W, H);
+      ctx.strokeStyle = col; ctx.globalAlpha = 0.42; ctx.lineWidth = 1.1;
+      if (state.theme === 'signal') ctx.setLineDash([2, 2]);
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, R * 0.55, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      if (state.susfs) {
+        const a = anim.t * 2.1;
+        ctx.globalAlpha = 0.28; ctx.fillStyle = col;
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R, a, a + 0.9); ctx.closePath(); ctx.fill();
+        ctx.globalAlpha = 0.95; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); ctx.stroke();
+      }
+      ctx.globalAlpha = 1; ctx.fillStyle = col;
+      ctx.beginPath(); ctx.arc(cx, cy, 2.6, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    function loop() {
+      try {
+        anim.t += 0.016;
+        drawAmbientStage();
+        if (state.tab === 'home') { drawHero(); drawWave(); drawRadar(); }
+        if (particles.length) drawParticles();
+      } catch (e) {}
+      requestAnimationFrame(loop);
+    }
+
+    /* =========================================================================
+       5. TOAST, CLIPBOARD & HOME SYNC
+       ========================================================================= */
+    let toastTimer = null, typeTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById('toast'), txt = document.getElementById('toastTxt');
+      if (!box || !txt) return;
+      clearTimeout(toastTimer); clearInterval(typeTimer);
+      txt.textContent = ''; box.classList.add('show');
+      let i = 0;
+      typeTimer = setInterval(() => {
+        i += 2; txt.textContent = msg.slice(0, i);
+        if (i >= msg.length) { txt.textContent = msg; clearInterval(typeTimer); }
+      }, 12);
+      toastTimer = setTimeout(() => { box.classList.remove('show'); }, 2200);
+    }
+
+    function copyText(str) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = str; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+        showToast('Berhasil disalin: ' + str);
+      } catch (e) { showToast(str); }
+    }
+    function copyAllSpecs() {
+      copyText('SYNTHETICA ReV | Kernel: 4.14.357-openela-mockingbird | Sistem ROM: Project Infinity 4.3 | Versi Android: Android 17 (CinnamonBun) | Pelindung: SUSFS v2.4.0 | Status: Aktif & Aman');
+    }
+
+    function syncHome() {
+      const ksuSw = document.getElementById('ksuSw');
+      if (ksuSw) {
+        ksuSw.setAttribute('aria-checked', state.ksu);
+        document.getElementById('ksuSwTxt').textContent = state.ksu ? 'ON' : 'OFF';
+        document.getElementById('ksuSub').textContent = state.ksu ? 'Aktif • Terjaga' : 'Nonaktif';
+      }
+      const susSw = document.getElementById('susSw');
+      if (susSw) {
+        susSw.setAttribute('aria-checked', state.susfs);
+        document.getElementById('susPill').textContent = state.susfs ? 'Tersembunyi' : 'Terlihat';
+      }
+      const qcSw = document.getElementById('qcSw');
+      if (qcSw) {
+        qcSw.setAttribute('aria-checked', state.qc.on);
+        const w = state.qc.direct ? 'Langsung' : (state.qc.on ? state.qc.watt + 'W' : '12W');
+        const pct = state.qc.direct ? 16 : (state.qc.on ? Math.min(100, Math.round((state.qc.watt / 67) * 100)) : 22);
+        document.getElementById('qcSub').textContent = (state.qc.direct ? 'Pengisian Langsung' : state.qc.watt + 'W') + ' • ' + state.qc.temp + '°C';
+        document.getElementById('qcVal').textContent = w;
+        document.getElementById('qcFill').style.width = pct + '%';
+        document.getElementById('qcModeLbl').textContent = state.qc.direct ? 'Langsung' : (state.qc.on ? 'Seimbang' : 'Standar');
+      }
+      const hf = document.getElementById('heroFrame');
+      if (hf) {
+        hf.classList.toggle('hidden', state.heroMode === 'compact');
+        if (state.heroMode === 'media' && state.heroMedia) {
+          hf.innerHTML = state.heroMedia.type === 'video'
+            ? `<video src="${state.heroMedia.url}" autoplay loop muted playsinline></video>`
+            : `<img src="${state.heroMedia.url}" alt="" />`;
+        } else if (!document.getElementById('heroCanvas')) {
+          hf.innerHTML = '<canvas id="heroCanvas"></canvas>';
+        }
+      }
+    }
+
+    function toggleKsu(e) { spawnParticles(e); state.ksu = !state.ksu; syncHome(); showToast('Akses Root ' + (state.ksu ? 'diaktifkan' : 'dinonaktifkan')); }
+    function toggleSus(e) { spawnParticles(e); state.susfs = !state.susfs; syncHome(); showToast('Mode Sembunyi ' + (state.susfs ? 'aktif' : 'dimatikan')); }
+    function toggleQc(e) { spawnParticles(e); state.qc.on = !state.qc.on; syncHome(); showToast('Isi Daya Cepat ' + (state.qc.on ? state.qc.watt + 'W aktif' : 'kembali standar')); }
+
+    /* =========================================================================
+       6. 5 TABS (BERANDA, APLIKASI, MODUL, PRIVASI, SETELAN)
+       ========================================================================= */
+    function switchTab(id, e) {
+      if (e) spawnParticles(e);
+      state.tab = id;
+      const idx = TABS.indexOf(id);
+      const ind = document.getElementById('dockInd');
+      if (ind) ind.style.transform = `translateX(${idx * 100}%)`;
+      document.querySelectorAll('.dock-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
+      document.querySelectorAll('.tab-view').forEach(v => v.classList.toggle('active', v.id === 'view-' + id));
+      const sc = document.getElementById('appScroll');
+      if (sc) sc.scrollTop = 0;
+      if (id === 'apps') renderApps();
+      else if (id === 'modules') renderModules();
+      else if (id === 'privacy') renderPrivacy();
+      else if (id === 'settings') renderSettings();
+    }
+
+    function renderApps() {
+      const q = state.appSearch.toLowerCase();
+      const list = state.apps.filter(a => {
+        const ms = !q || a.name.toLowerCase().includes(q) || a.sub.toLowerCase().includes(q);
+        const mf = state.appFilter === 'Semua' || (state.appFilter === 'Diizinkan' && a.root) || (state.appFilter === 'Disembunyikan' && a.hidden);
+        return ms && mf;
+      });
+      document.getElementById('view-apps').innerHTML = `
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <input class="input-box" value="${state.appSearch}" oninput="state.appSearch=this.value; renderApps();" placeholder="Cari nama aplikasi..." />
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            ${['Semua', 'Diizinkan', 'Disembunyikan'].map(f => `<button class="pill-tag ${state.appFilter === f ? 'active' : ''}" onclick="state.appFilter='${f}'; renderApps();">${f}</button>`).join('')}
+          </div>
+          ${list.map(a => `
+            <div class="card-3d card-pad row-between" data-tilt="1" style="cursor:pointer;" onclick="openAppRuleModal('${a.id}')">
+              <div style="min-width:0; flex:1;">
+                <div style="display:flex; align-items:center; gap:6px;">
+                  <span class="c-title">${a.name}</span>
+                  <span style="font-size:9px; font-weight:700; padding:2px 6px; border-radius:99px; background:var(--accent-soft); color:var(--text);">${a.rule}</span>
+                </div>
+                <div class="c-sub">${a.sub}</div>
+              </div>
+              ${swSmHtml(a.root, `toggleApp('${a.id}')`)}
+            </div>
+          `).join('')}
+        </div>`;
+    }
+    function toggleApp(id) {
+      const a = state.apps.find(x => x.id === id); if (!a) return;
+      a.root = !a.root;
+      if (a.root) { a.hidden = false; a.rule = 'Akses Penuh'; }
+      else { a.rule = a.hidden ? 'Sembunyikan Total' : 'Standar'; }
+      renderApps(); showToast(a.name + (a.root ? ' diizinkan' : ' tidak diizinkan'));
+    }
+    function openAppRuleModal(id) {
+      const a = state.apps.find(x => x.id === id); if (!a) return;
+      openModal(`
+        <div><div class="spec-lbl">Aturan Aplikasi</div><div class="c-title" style="font-size:17px; margin-top:2px;">${a.name}</div><div class="c-sub">${a.sub}</div></div>
+        <div style="display:flex; flex-direction:column; gap:7px;">
+          ${['Akses Penuh', 'Sembunyikan Total', 'Standar'].map(r => `<button class="pill-tag ${a.rule === r ? 'active' : ''}" style="padding:10px;" onclick="setAppRule('${a.id}','${r}')">${r}</button>`).join('')}
+        </div>
+        <button class="btn-primary" onclick="closeModal()">Selesai</button>
+      `);
+    }
+    function setAppRule(id, rule) {
+      const a = state.apps.find(x => x.id === id); if (!a) return;
+      a.rule = rule;
+      a.root = rule === 'Akses Penuh';
+      a.hidden = rule === 'Sembunyikan Total';
+      renderApps(); openAppRuleModal(id); showToast('Aturan ' + a.name + ': ' + rule);
+    }
+
+    function renderModules() {
+      const isHub = state.modTab === 'hub';
+      let content = '';
+      if (!isHub) {
+        content = `<div style="display:flex; flex-direction:column; gap:10px;">
+          <div class="card-3d card-pad row-between" data-tilt="1">
+            <div><div class="c-title" style="font-size:12.5px;">Modul Terpasang</div><div class="c-sub">${state.modules.length} tambahan aktif</div></div>
+            <button class="btn-primary" style="width:auto; padding:7px 12px; font-size:11px;" onclick="simInstallMod()">+ Pasang</button>
+          </div>
+          ${state.modules.map(m => `
+            <div class="card-3d card-pad" data-tilt="1" style="display:flex; flex-direction:column; gap:8px;">
+              <div class="row-between">
+                <div style="min-width:0;"><div class="c-title">${m.name}</div><div class="c-sub">${m.ver}</div></div>
+                ${swSmHtml(m.on, `toggleMod('${m.id}')`)}
+              </div>
+              <div style="font-size:11px; color:var(--muted); position:relative; z-index:2;">${m.desc}</div>
+              <div><button class="pill-tag" onclick="openActionModal('${m.name}')">Jalankan</button></div>
+            </div>
+          `).join('')}
+        </div>`;
+      } else {
+        const q = state.hubSearch.toLowerCase();
+        const list = state.hub.filter(x => {
+          const mc = state.hubCat === 'Semua' || x.cat === state.hubCat;
+          const ms = !q || x.name.toLowerCase().includes(q) || x.desc.toLowerCase().includes(q);
+          return mc && ms;
+        });
+        content = `<div style="display:flex; flex-direction:column; gap:10px;">
+          <input class="input-box" value="${state.hubSearch}" oninput="state.hubSearch=this.value; renderModules();" placeholder="Cari modul tambahan..." />
+          <div style="display:flex; gap:6px;">
+            <input class="input-box" value="${state.linkUrl}" oninput="state.linkUrl=this.value" placeholder="Impor tautan modul..." />
+            <button class="btn-primary" style="width:auto; flex-shrink:0;" onclick="importLink()">Impor</button>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            ${['Semua', 'Privasi', 'Kinerja', 'Tampilan', 'Jaringan'].map(f => `<button class="pill-tag ${state.hubCat === f ? 'active' : ''}" onclick="state.hubCat='${f}'; renderModules();">${f}</button>`).join('')}
+          </div>
+          ${list.map(x => `
+            <div class="card-3d card-pad" data-tilt="1" style="display:flex; flex-direction:column; gap:8px;">
+              <div class="row-between">
+                <div style="min-width:0;"><div class="c-title">${x.name}</div><div class="c-sub">${x.ver} • ${x.cat}</div></div>
+                <button class="pill-tag" onclick="openDetailModal('${x.id}')">Lihat Detail</button>
+              </div>
+              <div style="font-size:11px; color:var(--muted); position:relative; z-index:2;">${x.desc}</div>
+              <button class="btn-primary" style="position:relative; z-index:2;" onclick="installHub('${x.id}')">${x.st === 'dl' ? 'Mengunduh ' + x.pct + '%...' : x.st === 'done' ? 'Sudah Terpasang ✓' : 'Unduh & Pasang'}</button>
+            </div>
+          `).join('')}
+        </div>`;
+      }
+      document.getElementById('view-modules').innerHTML = `
+        <div class="seg-bar" style="grid-template-columns:1fr 1fr;">
+          <button class="seg-btn ${!isHub ? 'active' : ''}" onclick="state.modTab='installed'; renderModules();">Terpasang</button>
+          <button class="seg-btn ${isHub ? 'active' : ''}" onclick="state.modTab='hub'; renderModules();">Unduh</button>
+        </div>${content}`;
+    }
+    function toggleMod(id) { const m = state.modules.find(x => x.id === id); if (!m) return; m.on = !m.on; renderModules(); showToast(m.name + (m.on ? ' diaktifkan' : ' dinonaktifkan')); }
+    function simInstallMod() {
+      const n = 'Modul Tambahan #' + Math.floor(10 + Math.random() * 89);
+      state.modules.unshift({ id: 'm' + Date.now(), name: n, ver: 'v1.0', desc: 'Dipasang dari penyimpanan perangkat.', on: true });
+      renderModules(); showToast(n + ' berhasil dipasang');
+    }
+    function importLink() {
+      if (!state.linkUrl.trim()) return showToast('Tempel tautan terlebih dahulu');
+      const name = state.linkUrl.split('/').filter(Boolean).pop() || 'Modul Impor';
+      state.hub.unshift({ id: 'l' + Date.now(), name, ver: 'v1.0', cat: 'Privasi', desc: state.linkUrl, detail: '• Diimpor langsung dari tautan Anda', st: 'idle', pct: 0 });
+      state.linkUrl = ''; renderModules(); showToast('Tautan berhasil ditambahkan');
+    }
+    function openDetailModal(id) {
+      const x = state.hub.find(i => i.id === id); if (!x) return;
+      openModal(`
+        <div class="spec-lbl">Detail Modul</div>
+        <div class="c-title" style="font-size:16px;">${x.name} (${x.ver})</div>
+        <div style="font-size:12px; color:var(--muted); line-height:1.5; white-space:pre-line;">${x.detail}</div>
+        <button class="btn-primary" onclick="closeModal(); installHub('${x.id}');">Unduh &amp; Pasang</button>
+      `);
+    }
+    function installHub(id) {
+      const x = state.hub.find(i => i.id === id); if (!x || x.st !== 'idle') return;
+      x.st = 'dl'; x.pct = 25; renderModules();
+      const iv = setInterval(() => {
+        x.pct += 25;
+        if (x.pct >= 100) {
+          clearInterval(iv); x.st = 'done';
+          state.modules.unshift({ id: x.id, name: x.name, ver: x.ver, desc: x.desc, on: true });
+          showToast(x.name + ' berhasil dipasang');
+        }
+        renderModules();
+      }, 210);
+    }
+    function openActionModal(name) {
+      state.minConsoleName = name;
+      closeConsolePill();
+      openModal(`
+        <div class="row-between">
+          <div><div class="spec-lbl">Aktivitas Berjalan</div><div class="c-title" style="font-size:15px; margin-top:2px;">${name}</div></div>
+          <button class="pill-tag" onclick="minimizeConsole()">Kecilkan</button>
+        </div>
+        <div style="padding:12px; border-radius:12px; background:var(--surface-2); border:1px solid var(--border); font-size:11.5px; line-height:1.6;">
+          • Memeriksa kesiapan sistem...<br/>
+          • Menyelaraskan pelindung SUSFS v2.4.0...<br/>
+          • Selesai dengan aman.
+        </div>
+        <button class="btn-primary" onclick="closeModal()">Tutup</button>
+      `);
+    }
+    function minimizeConsole() {
+      closeModal();
+      const p = document.getElementById('consolePill');
+      document.getElementById('consolePillTxt').textContent = state.minConsoleName + ' • Sedang berjalan';
+      if (p) p.classList.add('show');
+    }
+    function closeConsolePill() { const p = document.getElementById('consolePill'); if (p) p.classList.remove('show'); }
+
+    function renderPrivacy() {
+      const t = state.privTab;
+      let content = '';
+      if (t === 'hide') {
+        content = `
+          <div class="card-3d card-pad" data-tilt="1" style="display:flex; flex-direction:column; gap:10px;">
+            <div class="row-between">
+              <div class="c-title">SUSFS v2.4.0</div>
+              <button class="pill-tag" onclick="showToast('Pindai selesai • Semua jejak aman dan tersembunyi')">Pindai Otomatis</button>
+            </div>
+            ${[['rootTrace','Sembunyikan Jejak Root'],['sysFolder','Sembunyikan Folder Sistem'],['appList','Lindungi Daftar Aplikasi']].map(([k, l]) =>
+              `<div class="row-between"><span style="font-size:12px;">${l}</span>${swSmHtml(state.hide[k], `state.hide.${k}=!state.hide.${k}; renderPrivacy(); showToast('${l} '+(state.hide.${k}?'diaktifkan':'dimatikan'));`)}</div>`
+            ).join('')}
+          </div>`;
+      } else if (t === 'disguise') {
+        content = `
+          <div class="card-3d card-pad" data-tilt="1" style="display:flex; flex-direction:column; gap:10px;">
+            <div class="row-between">
+              <div class="c-title">Periksa Keamanan Perangkat</div>
+              <button class="pill-tag" onclick="showToast('Pemeriksaan keamanan lulus sempurna')">Periksa</button>
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; position:relative; z-index:2;">
+              <div class="pill-tag active">Dasar ✓</div>
+              <div class="pill-tag active">Perangkat ✓</div>
+              <div class="pill-tag active">Penuh ✓</div>
+            </div>
+            <div style="position:relative; z-index:2;">
+              <div class="spec-lbl" style="margin-bottom:6px;">Samaran Identitas Perangkat</div>
+              <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px;">
+                ${['Pixel 9 Pro', 'Galaxy S25', 'Xiaomi 15'].map(m => `<button class="pill-tag ${state.disguise.model === m ? 'active' : ''}" onclick="state.disguise.model='${m}'; renderPrivacy(); showToast('Identitas disamarkan sebagai ${m}');">${m}</button>`).join('')}
+              </div>
+            </div>
+            ${[['syncTz','Samakan Zona Waktu'],['softLoc','Lokasi Samaran Halus']].map(([k, l]) =>
+              `<div class="row-between"><span style="font-size:12px;">${l}</span>${swSmHtml(state.disguise[k], `state.disguise.${k}=!state.disguise.${k}; renderPrivacy(); showToast('${l} '+(state.disguise.${k}?'diaktifkan':'dimatikan'));`)}</div>`
+            ).join('')}
+          </div>`;
+      } else {
+        content = `
+          <div class="card-3d card-pad" data-tilt="1" style="display:flex; flex-direction:column; gap:10px;">
+            ${[['privateRoute','Jalur Pribadi Tanpa Ikon VPN'],['autoLock','Kunci Jaringan Otomatis'],['blockAds','Blokir Iklan Sistem']].map(([k, l]) =>
+              `<div class="row-between"><span style="font-size:12px;">${l}</span>${swSmHtml(state.net[k], `state.net.${k}=!state.net.${k}; renderPrivacy(); showToast('${l} '+(state.net.${k}?'diaktifkan':'dimatikan'));`)}</div>`
+            ).join('')}
+            <div style="position:relative; z-index:2;">
+              <div class="spec-lbl" style="margin-bottom:6px;">Pilih Lokasi Jalur</div>
+              <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:6px;">
+                ${['Singapura', 'Jepang', 'Belanda', 'Langsung'].map(l => `<button class="pill-tag ${state.net.loc === l ? 'active' : ''}" onclick="state.net.loc='${l}'; renderPrivacy(); showToast('Lokasi jalur: ${l}');">${l}</button>`).join('')}
+              </div>
+            </div>
+            <div class="spec-lbl" style="margin-top:2px;">Atur Per Aplikasi</div>
+            ${[['bankDirect','Perbankan • Langsung'],['browserPriv','Peramban • Jalur Pribadi'],['mediaPriv','Media • Jalur Pribadi']].map(([k, l]) =>
+              `<div class="row-between"><span style="font-size:12px;">${l}</span>${swSmHtml(state.net[k], `state.net.${k}=!state.net.${k}; renderPrivacy(); showToast('${l} diperbarui');`)}</div>`
+            ).join('')}
+          </div>`;
+      }
+      document.getElementById('view-privacy').innerHTML = `
+        <div class="seg-bar" style="grid-template-columns:repeat(3,1fr);">
+          <button class="seg-btn ${t === 'hide' ? 'active' : ''}" onclick="state.privTab='hide'; renderPrivacy();">Sembunyi</button>
+          <button class="seg-btn ${t === 'disguise' ? 'active' : ''}" onclick="state.privTab='disguise'; renderPrivacy();">Samaran</button>
+          <button class="seg-btn ${t === 'net' ? 'active' : ''}" onclick="state.privTab='net'; renderPrivacy();">Jaringan</button>
+        </div>${content}`;
+    }
+
+    function renderSettings() {
+      document.getElementById('view-settings').innerHTML = `
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <div class="card-3d card-pad" data-tilt="1" style="display:flex; flex-direction:column; gap:9px;">
+            <div class="c-title">Tampilan &amp; Gaya</div>
+            <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; position:relative; z-index:2;">
+              ${[['light','Terang'],['dark','Gelap'],['amoled','Hitam Pekat']].map(([id, l]) => `<button class="pill-tag ${state.mode === id ? 'active' : ''}" style="padding:7px;" onclick="setMode('${id}'); renderSettings();">${l}</button>`).join('')}
+            </div>
+            <div style="display:flex; flex-direction:column; gap:6px; position:relative; z-index:2;">
+              ${THEMES.map(t => `<button class="pill-tag ${state.theme === t.id ? 'active' : ''}" style="justify-content:space-between; padding:8px 10px;" onclick="setTheme('${t.id}'); renderSettings();"><span>${t.name}</span><span style="opacity:0.8; font-size:9.5px;">${t.desc}</span></button>`).join('')}
+            </div>
+            <div class="row-between"><span style="font-size:12px;">Efek 3D Interaktif</span>${swSmHtml(state.tilt, 'toggleTilt(); renderSettings();')}</div>
+            <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; position:relative; z-index:2;">
+              ${['Halus', 'Sedang', 'Kuat'].map(d => `<button class="pill-tag ${state.depth === d ? 'active' : ''}" onclick="setDepth('${d}'); renderSettings();">${d}</button>`).join('')}
+            </div>
+          </div>
+
+          <div class="card-3d card-pad" data-tilt="1" style="display:flex; flex-direction:column; gap:8px;">
+            <div class="c-title">Animasi &amp; Latar</div>
+            <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; position:relative; z-index:2;">
+              ${[['live','Aktif'],['media','Video/GIF'],['compact','Ringkas']].map(([m, l]) => `<button class="pill-tag ${state.heroMode === m ? 'active' : ''}" onclick="setHeroMode('${m}'); renderSettings();">${l}</button>`).join('')}
+            </div>
+            <label class="btn-ghost" style="position:relative; z-index:2;">+ Unggah Video / GIF Atas<input type="file" accept="video/mp4,video/webm,image/gif,image/webp,image/png,image/jpeg" onchange="uploadHero(event)" style="display:none;" /></label>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; position:relative; z-index:2;">
+              <label class="btn-ghost">+ Unggah Latar<input type="file" accept="image/*" onchange="uploadWp(event)" style="display:none;" /></label>
+              <button class="btn-ghost" onclick="clearWp()">Hapus Latar</button>
+            </div>
+            <div class="swatch-grid">
+              ${WP_PRESETS.map((g, i) => `<button class="swatch-btn" style="background:${g};" onclick="applyWpPreset(${i})" aria-label="Latar ${i + 1}"></button>`).join('')}
+            </div>
+            <div class="row-between" style="font-size:10.5px;"><span>Kecerahan Latar</span><span class="mono">${state.wpOpacity}%</span></div>
+            <input type="range" min="0" max="100" value="${state.wpOpacity}" oninput="setWpOp(+this.value); renderSettings();" />
+            <div class="row-between" style="font-size:10.5px;"><span>Tingkat Buram</span><span class="mono">${state.wpBlur}px</span></div>
+            <input type="range" min="0" max="18" value="${state.wpBlur}" oninput="setWpBl(+this.value); renderSettings();" />
+          </div>
+
+          <div class="card-3d card-pad" data-tilt="1" style="display:flex; flex-direction:column; gap:10px;">
+            <div class="c-title">Kontrol Sistem</div>
+            <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; position:relative; z-index:2;">
+              ${['Hemat', 'Seimbang', 'Kencang'].map(p => `<button class="pill-tag ${state.sys.perf === p ? 'active' : ''}" onclick="state.sys.perf='${p}'; renderSettings(); showToast('Profil Kinerja: ${p}');">${p}</button>`).join('')}
+            </div>
+            <button class="btn-ghost" style="position:relative; z-index:2;" onclick="openQcModal()">Atur Isi Daya Cepat</button>
+            <div class="row-between"><span style="font-size:12px;">Samarkan Nama &amp; Ikon Aplikasi</span>${swSmHtml(state.sys.cloakApp, 'state.sys.cloakApp=!state.sys.cloakApp; renderSettings(); showToast("Samaran aplikasi diperbarui");')}</div>
+            <div class="row-between"><span style="font-size:12px;">Pelindung Gagal Nyala</span>${swSmHtml(state.sys.bootProtect, 'state.sys.bootProtect=!state.sys.bootProtect; renderSettings(); showToast("Pelindung Gagal Nyala diperbarui");')}</div>
+          </div>
+
+          <button class="btn-primary" onclick="openAboutModal()">Tentang Pembuat</button>
+        </div>`;
+    }
+
+    /* =========================================================================
+       7. MODALS: QUICK SHEET, ISI DAYA CEPAT & TENTANG PEMBUAT
+       ========================================================================= */
+    function openModal(html) {
+      const b = document.getElementById('modalBody'), bg = document.getElementById('modalBg');
+      if (!b || !bg) return;
+      b.innerHTML = html; bg.classList.add('open');
+    }
+    function closeModal() { const bg = document.getElementById('modalBg'); if (bg) bg.classList.remove('open'); }
+
+    function openQuickSheet() {
+      openModal(`
+        <div class="c-title" style="font-size:16px;">Pilih Tema &amp; Mode</div>
+        <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px;">
+          ${[['light','Terang'],['dark','Gelap'],['amoled','Hitam Pekat']].map(([id, l]) => `<button class="pill-tag ${state.mode === id ? 'active' : ''}" style="padding:8px;" onclick="setMode('${id}'); openQuickSheet();">${l}</button>`).join('')}
+        </div>
+        <div style="display:flex; flex-direction:column; gap:6px;">
+          ${THEMES.map(t => `<button class="pill-tag ${state.theme === t.id ? 'active' : ''}" style="justify-content:space-between; padding:9px 11px;" onclick="setTheme('${t.id}'); openQuickSheet();"><span>${t.name}</span><span style="font-size:9.5px; opacity:0.82;">${t.desc}</span></button>`).join('')}
+        </div>
+        <button class="btn-primary" onclick="closeModal()">Selesai</button>
+      `);
+    }
+
+    function openQcModal() {
+      const q = state.qc;
+      openModal(`
+        <div class="row-between">
+          <div><div class="spec-lbl">Isi Daya Cepat</div><div class="c-title" style="font-size:17px; margin-top:2px;">${q.direct ? 'Pengisian Langsung' : q.watt + 'W'}</div></div>
+          <span class="mono" style="font-size:12px; font-weight:700; color:var(--accent-2);">${q.temp}°C</span>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:6px;">
+          ${[18, 33, 45, 67].map(w => `<button class="pill-tag ${q.watt === w ? 'active' : ''}" style="padding:8px;" onclick="state.qc.watt=${w}; syncHome(); openQcModal(); showToast('Daya diatur ke ${w}W');">${w}W</button>`).join('')}
+        </div>
+        <div class="card-3d card-pad" style="display:flex; flex-direction:column; gap:10px;">
+          <div><div class="row-between" style="font-size:11.5px;"><span>Batas Pengisian Baterai</span><span class="mono">${q.limit}%</span></div><input type="range" min="70" max="100" step="5" value="${q.limit}" oninput="state.qc.limit=+this.value; openQcModal();" /></div>
+          <div class="row-between"><span style="font-size:12px;">Jaga Suhu</span>${swSmHtml(q.thermal, `state.qc.thermal=!state.qc.thermal; openQcModal(); showToast('Jaga Suhu diperbarui');`)}</div>
+          <div class="row-between"><span style="font-size:12px;">Pengisian Langsung</span>${swSmHtml(q.direct, `state.qc.direct=!state.qc.direct; syncHome(); openQcModal(); showToast('Pengisian Langsung diperbarui');`)}</div>
+          <div class="row-between"><span style="font-size:12px;">Reset Saat Mulai Ulang</span>${swSmHtml(q.resetReboot, `state.qc.resetReboot=!state.qc.resetReboot; openQcModal(); showToast('Reset Saat Mulai Ulang diperbarui');`)}</div>
+        </div>
+        <button class="btn-primary" onclick="closeModal()">Simpan</button>
+      `);
+    }
+
+    function openAboutModal() {
+      const av = state.avatar
+        ? `<img src="${state.avatar}" style="width:100%; height:100%; object-fit:cover; display:block;" />`
+        : `<svg width="64" height="64" viewBox="0 0 64 64" fill="none"><rect width="64" height="64" fill="#0E1726"/><circle cx="32" cy="32" r="24" stroke="rgba(56,189,248,0.55)" stroke-width="1.6" stroke-dasharray="4 3"/><text x="32" y="37" text-anchor="middle" fill="#FFFFFF" font-family="monospace" font-weight="700" font-size="16">PS</text></svg>`;
+      openModal(`
+        <div class="card-3d card-pad" style="display:flex; align-items:center; gap:14px;">
+          <label style="width:64px; height:64px; border-radius:99px; overflow:hidden; border:2px solid var(--accent); flex-shrink:0; cursor:pointer; display:block;" title="Ubah Foto Profil">
+            ${av}
+            <input type="file" accept="image/*" onchange="uploadAvatar(event)" style="display:none;" />
+          </label>
+          <div style="min-width:0;">
+            <div class="spec-lbl">Pembuat Aplikasi</div>
+            <div class="c-title" style="font-size:19px; margin-top:2px;">Pure Saturday</div>
+          </div>
+        </div>
+        <a href="https://t.me/breakfastch" target="_blank" rel="noopener noreferrer" class="btn-primary" style="display:flex; align-items:center; justify-content:space-between; text-decoration:none; padding:12px 14px;" onclick="showToast('Membuka Telegram @breakfastch')">
+          <div style="display:flex; align-items:center; gap:10px;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 3.5L2.5 10.8l6.8 2.4 2.6 6.8 3.6-4.1 4.8 3.5L21.5 3.5z"/><path d="M9.3 13.2L17.5 7.5"/></svg>
+            <div><div style="font-size:13px; font-weight:700;">Telegram Channel</div><div class="mono" style="font-size:10.5px; opacity:0.9;">@breakfastch</div></div>
+          </div>
+          <span style="font-size:11px; font-weight:700;">Buka</span>
+        </a>
+      `);
+    }
+
+    /* =========================================================================
+       8. QUICK PANEL SYNC & HANDLERS
+       ========================================================================= */
+    function syncQuickPanel() {
+      document.querySelectorAll('#qpModes .qp-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === state.mode));
+      document.querySelectorAll('#qpThemes .qp-btn').forEach(b => b.classList.toggle('active', b.dataset.theme === state.theme));
+      document.querySelectorAll('#qpHero .qp-btn').forEach(b => b.classList.toggle('active', b.dataset.hm === state.heroMode));
+      const tb = document.getElementById('qpTiltBtn');
+      if (tb) { tb.textContent = 'Efek 3D: ' + (state.tilt ? 'Aktif' : 'Nonaktif'); tb.classList.toggle('active', state.tilt); }
+    }
+    function setMode(m) {
+      state.mode = m;
+      document.documentElement.setAttribute('data-mode', m);
+      syncQuickPanel();
+      showToast('Mode layar: ' + (m === 'amoled' ? 'Hitam Pekat' : m === 'dark' ? 'Gelap' : 'Terang'));
+    }
+    function cycleMode() { const o = ['light', 'dark', 'amoled']; setMode(o[(o.indexOf(state.mode) + 1) % o.length]); }
+    function setTheme(id) {
+      state.theme = id;
+      document.documentElement.setAttribute('data-theme', id);
+      syncQuickPanel();
+      const t = THEMES.find(x => x.id === id);
+      showToast('Tema diganti ke ' + (t ? t.name : id));
+    }
+    function setDepth(d) { state.depth = d; showToast('Kekuatan Efek 3D: ' + d); }
+    function toggleTilt() { state.tilt = !state.tilt; syncQuickPanel(); showToast('Efek 3D Interaktif ' + (state.tilt ? 'diaktifkan' : 'dimatikan')); }
+    function setHeroMode(m) {
+      state.heroMode = m;
+      if (m === 'live') state.heroMedia = null;
+      syncHome(); syncQuickPanel();
+      showToast('Animasi Atas: ' + (m === 'live' ? 'Aktif' : m === 'compact' ? 'Ringkas' : 'Kustom'));
+    }
+    function resetDefaults() {
+      state.theme = 'glacier'; state.mode = 'dark'; state.tilt = true; state.depth = 'Sedang'; state.heroMode = 'live'; state.heroMedia = null;
+      document.documentElement.setAttribute('data-theme', 'glacier');
+      document.documentElement.setAttribute('data-mode', 'dark');
+      clearWp(); syncHome(); syncQuickPanel();
+      if (state.tab === 'settings') renderSettings();
+      showToast('Tampilan dikembalikan ke semula');
+    }
+    function setWpOp(v) { state.wpOpacity = v; document.documentElement.style.setProperty('--wp-opacity', v / 100); }
+    function setWpBl(v) { state.wpBlur = v; document.documentElement.style.setProperty('--wp-blur', v + 'px'); }
+    function applyWpPreset(i) {
+      const el = document.getElementById('wpLayer');
+      if (el) { el.style.backgroundImage = WP_PRESETS[i]; showToast('Latar pilihan diterapkan'); }
+    }
+    function uploadHero(e) {
+      const f = e.target.files && e.target.files[0]; if (!f) return;
+      state.heroMode = 'media';
+      state.heroMedia = { type: f.type.startsWith('video/') ? 'video' : 'image', url: URL.createObjectURL(f) };
+      syncHome(); syncQuickPanel(); showToast('Media animasi atas diterapkan');
+    }
+    function uploadWp(e) {
+      const f = e.target.files && e.target.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = () => { const el = document.getElementById('wpLayer'); if (el) el.style.backgroundImage = `url(${r.result})`; showToast('Latar berhasil dipasang'); };
+      r.readAsDataURL(f);
+    }
+    function clearWp() { const el = document.getElementById('wpLayer'); if (el) el.style.backgroundImage = ''; }
+    function uploadAvatar(e) {
+      const f = e.target.files && e.target.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        state.avatar = r.result;
+        const hb = document.getElementById('hdrAvatarBtn');
+        if (hb) hb.innerHTML = `<img src="${r.result}" alt="Foto Profil" />`;
+        openAboutModal(); showToast('Foto profil diperbarui');
+      };
+      r.readAsDataURL(f);
+    }
+
+    window.onload = function () {
+      try {
+        syncHome();
+        syncQuickPanel();
+        init3DEngine();
+        loop();
+      } catch (e) {}
+    };
+  </script>
+
+  <script>
+    /* =========================================================================
+       MOCKINGJAY NATIVE BRIDGE INTEGRATION (100% preserves SYNTHETICA ReV UI)
+       ========================================================================= */
+    (function () {
+      const Bridge = window.MockingjayBridge || null;
+      const meta = {
+        isManager: false,
+        isNonKsu: false,
+        ksuVersion: 0,
+        hookMode: 'Manual',
+        susfsVersion: 'v2.4.0',
+        kernelRelease: '4.14.357-openela-mockingjay-1.0',
+        romLabel: 'Project Infinity 4.3',
+        androidLabel: 'Android 17',
+        statusText: 'Aktif • Aman',
+        dnsHost: 'dns.adguard-dns.com',
+        bootSec: { verifiedGreen: true, flashLocked: true, vbmetaLocked: true, cmdlineOk: true }
+      };
+
+      state.hide.spoofUname515 = false;
+
+      function updateSpecsDom() {
+        const ticker = document.querySelectorAll('.ticker-item');
+        const tickerStr = `SYNTHETICA ReV  •  ${meta.romLabel.toUpperCase()}  •  ${meta.androidLabel.toUpperCase()}  •  SUSFS ${meta.susfsVersion}  •`;
+        ticker.forEach(el => { el.textContent = tickerStr; });
+
+        const kVal = document.querySelector('.spec-kval');
+        if (kVal) kVal.textContent = meta.kernelRelease;
+        const kStrip = document.querySelector('.spec-strip');
+        if (kStrip) kStrip.setAttribute('onclick', `copyText('Kernel: ${meta.kernelRelease.replace(/'/g, '')}')`);
+
+        const cells = document.querySelectorAll('.spec-grid .spec-cell');
+        if (cells.length >= 4) {
+          cells[0].querySelector('.spec-val').textContent = meta.romLabel;
+          cells[0].setAttribute('onclick', `copyText('Sistem ROM: ${meta.romLabel.replace(/'/g, '')}')`);
+          cells[1].querySelector('.spec-val').textContent = meta.androidLabel;
+          cells[1].setAttribute('onclick', `copyText('Versi Android: ${meta.androidLabel.replace(/'/g, '')}')`);
+          cells[2].querySelector('.spec-val').textContent = `SUSFS ${meta.susfsVersion}`;
+          cells[2].setAttribute('onclick', `copyText('Pelindung: SUSFS ${meta.susfsVersion}')`);
+          cells[3].querySelector('.spec-val').innerHTML = `<span class="live-dot"></span>${meta.statusText}`;
+          cells[3].setAttribute('onclick', `copyText('Status: ${meta.statusText.replace(/'/g, '')}')`);
+        }
+
+        const susCardSub = document.querySelector('#susSw')?.closest('.card-half')?.querySelector('.c-sub');
+        if (susCardSub) susCardSub.textContent = meta.isNonKsu ? 'Bootloader Aman' : `SUSFS ${meta.susfsVersion}`;
+
+        const ksuSub = document.getElementById('ksuSub');
+        if (ksuSub) {
+          if (meta.isNonKsu) ksuSub.textContent = 'Mode Non-KSU';
+          else if (meta.isManager) ksuSub.textContent = state.ksu ? `Aktif • KSU v${meta.ksuVersion}` : 'Nonaktif';
+          else ksuSub.textContent = state.ksu ? 'Menunggu Izin Kernel' : 'Nonaktif';
+        }
+      }
+
+      if (!Bridge) return;
+
+      const origCopyText = window.copyText;
+      window.copyText = function (str) {
+        try { Bridge.copyClipboard(str); } catch (e) {}
+        if (origCopyText) origCopyText(str);
+      };
+      window.copyAllSpecs = function () {
+        window.copyText(
+          `SYNTHETICA ReV | Kernel: ${meta.kernelRelease} | ROM: ${meta.romLabel} | OS: ${meta.androidLabel} | Pelindung: SUSFS ${meta.susfsVersion} | Status: ${meta.statusText}`
+        );
+      };
+
+      const origSyncHome = window.syncHome;
+      window.syncHome = function () {
+        origSyncHome();
+        updateSpecsDom();
+      };
+
+      window.setMode = function (m) {
+        state.mode = m;
+        document.documentElement.setAttribute('data-mode', m);
+        try { Bridge.saveUiPref('mode', m); } catch (e) {}
+        syncQuickPanel();
+        showToast('Mode layar: ' + (m === 'amoled' ? 'Hitam Pekat' : m === 'dark' ? 'Gelap' : 'Terang'));
+      };
+      window.setTheme = function (id) {
+        state.theme = id;
+        document.documentElement.setAttribute('data-theme', id);
+        try { Bridge.saveUiPref('theme', id); } catch (e) {}
+        syncQuickPanel();
+        const t = THEMES.find(x => x.id === id);
+        showToast('Tema diganti ke ' + (t ? t.name : id));
+      };
+      window.setDepth = function (d) {
+        state.depth = d;
+        try { Bridge.saveUiPref('depth', d); } catch (e) {}
+        showToast('Kekuatan Efek 3D: ' + d);
+      };
+      window.toggleTilt = function () {
+        state.tilt = !state.tilt;
+        try { Bridge.saveUiPref('tilt', String(state.tilt)); } catch (e) {}
+        syncQuickPanel();
+        showToast('Efek 3D Interaktif ' + (state.tilt ? 'diaktifkan' : 'dimatikan'));
+      };
+
+      window.toggleKsu = function (e) {
+        spawnParticles(e);
+        if (meta.isNonKsu) { showToast('Varian kernel ini Non-KSU'); return; }
+        const next = !state.ksu;
+        const ok = Bridge.setRootEnabled(next);
+        state.ksu = ok ? next : state.ksu;
+        syncHome();
+        showToast(ok ? ('Akses Root ' + (state.ksu ? 'diaktifkan' : 'dinonaktifkan')) : 'Gagal mengubah status root (butuh Manager terverifikasi)');
+      };
+
+      window.toggleSus = function (e) {
+        spawnParticles(e);
+        const next = !state.susfs;
+        state.susfs = next;
+        syncHome();
+        const res = Bridge.setSusfsStealth(next);
+        showToast(res.startsWith('OK') ? ('Mode Sembunyi ' + (next ? 'aktif' : 'dimatikan')) : ('Mode Sembunyi: ' + res));
+      };
+
+      window.toggleQc = function (e) {
+        spawnParticles(e);
+        state.qc.on = !state.qc.on;
+        syncHome();
+        const res = Bridge.applyFastCharge(JSON.stringify(state.qc));
+        showToast(res.startsWith('OK') ? ('Isi Daya Cepat ' + (state.qc.on ? state.qc.watt + 'W aktif' : 'kembali standar')) : ('Isi Daya Cepat: ' + res));
+      };
+
+      const origOpenQcModal = window.openQcModal;
+      window.openQcModal = function () {
+        origOpenQcModal();
+        const body = document.getElementById('modalBody');
+        const saveBtn = body && body.querySelector('.btn-primary');
+        if (saveBtn) {
+          saveBtn.setAttribute('onclick', "const r=window.MockingjayBridge.applyFastCharge(JSON.stringify(state.qc)); closeModal(); showToast(r.startsWith('OK') ? 'Pengaturan daya diterapkan' : ('Gagal: '+r));");
+        }
+      };
+
+      function loadRealApps() {
+        try {
+          const parsed = JSON.parse(Bridge.getAppsJson());
+          if (Array.isArray(parsed)) state.apps = parsed;
+        } catch (e) {}
+      }
+      function loadRealModules() {
+        try {
+          const parsed = JSON.parse(Bridge.getModulesJson());
+          if (Array.isArray(parsed)) state.modules = parsed;
+        } catch (e) {}
+      }
+
+      const origSwitchTab = window.switchTab;
+      window.switchTab = function (id, e) {
+        if (id === 'apps') loadRealApps();
+        else if (id === 'modules') loadRealModules();
+        else if (id === 'privacy') {
+          try { meta.bootSec = JSON.parse(Bridge.verifyBootSecurityJson()); } catch (err) {}
+        }
+        origSwitchTab(id, e);
+      };
+
+      window.toggleApp = function (id) {
+        const a = state.apps.find(x => x.id === id); if (!a) return;
+        const nextRoot = !a.root;
+        const nextRule = nextRoot ? 'Akses Penuh' : (a.hidden ? 'Sembunyikan Total' : 'Standar');
+        const ok = Bridge.setAppRule(a.id, a.uid || 0, nextRule);
+        if (ok) {
+          a.root = nextRoot;
+          a.hidden = nextRule === 'Sembunyikan Total';
+          a.rule = nextRule;
+          renderApps();
+          showToast(a.name + (a.root ? ' diizinkan' : ' tidak diizinkan'));
+        } else {
+          showToast('Gagal menyimpan profil aplikasi ke kernel');
+        }
+      };
+
+      window.setAppRule = function (id, rule) {
+        const a = state.apps.find(x => x.id === id); if (!a) return;
+        const ok = Bridge.setAppRule(a.id, a.uid || 0, rule);
+        if (ok) {
+          a.rule = rule;
+          a.root = rule === 'Akses Penuh';
+          a.hidden = rule === 'Sembunyikan Total';
+          renderApps();
+          openAppRuleModal(id);
+          showToast('Aturan ' + a.name + ': ' + rule);
+        } else {
+          showToast('Gagal menerapkan aturan: ' + rule);
+        }
+      };
+
+      window.toggleMod = function (id) {
+        const m = state.modules.find(x => x.id === id); if (!m) return;
+        const next = !m.on;
+        const ok = Bridge.toggleModule(m.id, next);
+        if (ok) { m.on = next; renderModules(); showToast(m.name + (m.on ? ' diaktifkan' : ' dinonaktifkan')); }
+        else showToast('Gagal mengubah status modul');
+      };
+
+      window.simInstallMod = function () {
+        Bridge.triggerModulePicker();
+      };
+
+      window.importLink = function () {
+        const url = state.linkUrl.trim();
+        if (!url) return showToast('Tempel tautan HTTPS modul terlebih dahulu');
+        if (!url.startsWith('https://')) return showToast('Hanya tautan HTTPS yang diizinkan');
+        state.linkUrl = '';
+        showToast('Mengunduh & memasang modul...');
+        Bridge.installModuleFromUrl(url);
+      };
+
+      window.onNativeModuleLog = function (title, logText, ok) {
+        const safe = String(logText || '').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br/>');
+        state.minConsoleName = title;
+        openModal(`
+          <div class="row-between">
+            <div><div class="spec-lbl">${ok ? 'Berhasil' : 'Peringatan'}</div><div class="c-title" style="font-size:15px; margin-top:2px;">${title}</div></div>
+            <button class="pill-tag" onclick="minimizeConsole()">Kecilkan</button>
+          </div>
+          <div class="mono" style="padding:12px; border-radius:12px; background:var(--surface-2); border:1px solid var(--border); font-size:10.5px; line-height:1.5; max-height:260px; overflow-y:auto;">
+            ${safe}
+          </div>
+          <button class="btn-primary" onclick="closeModal()">Tutup</button>
+        `);
+        loadRealModules();
+        if (state.tab === 'modules') renderModules();
+      };
+
+      window.openActionModal = function (name) {
+        const mod = state.modules.find(x => x.name === name);
+        state.minConsoleName = name;
+        closeConsolePill();
+        const out = mod ? Bridge.runModuleAction(mod.id) : 'Tidak ada skrip aksi untuk item ini.';
+        const safe = String(out).replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br/>');
+        openModal(`
+          <div class="row-between">
+            <div><div class="spec-lbl">Output Modul</div><div class="c-title" style="font-size:15px; margin-top:2px;">${name}</div></div>
+            <button class="pill-tag" onclick="minimizeConsole()">Kecilkan</button>
+          </div>
+          <div class="mono" style="padding:12px; border-radius:12px; background:var(--surface-2); border:1px solid var(--border); font-size:10.5px; line-height:1.5; max-height:260px; overflow-y:auto;">
+            ${safe}
+          </div>
+          <button class="btn-primary" onclick="closeModal()">Tutup</button>
+        `);
+      };
+
+      window.applySusfsOpt = function (k, label) {
+        state.hide[k] = !state.hide[k];
+        renderPrivacy();
+        const res = Bridge.setSusfsOption(k, state.hide[k]);
+        showToast(res.startsWith('OK') ? (label + ' ' + (state.hide[k] ? 'diaktifkan' : 'dimatikan')) : (label + ': ' + res));
+      };
+
+      window.checkBootSecNow = function () {
+        try {
+          meta.bootSec = JSON.parse(Bridge.verifyBootSecurityJson());
+          renderPrivacy();
+          showToast(meta.bootSec.cmdlineOk ? 'Bootloader kernel tersamar: LOCKED & GREEN ✓' : 'Periksa status /proc/cmdline');
+        } catch (e) { showToast('Gagal memeriksa keamanan'); }
+      };
+
+      window.applyNetDns = function (k, label) {
+        state.net[k] = !state.net[k];
+        if (k === 'blockAds') {
+          Bridge.applyPrivateDns(state.net.blockAds, state.net.blockAds ? 'dns.adguard-dns.com' : '');
+        } else if (k === 'privateRoute') {
+          Bridge.applyPrivateDns(state.net.privateRoute, state.net.privateRoute ? 'one.one.one.one' : '');
+        }
+        renderPrivacy();
+        showToast(label + ' ' + (state.net[k] ? 'diaktifkan' : 'dimatikan'));
+      };
+
+      window.renderPrivacy = function () {
+        const t = state.privTab;
+        let content = '';
+        if (t === 'hide') {
+          const rows = [
+            ['rootTrace', 'Sembunyikan Jejak Root'],
+            ['sysFolder', 'Sembunyikan Folder Sistem'],
+            ['appList', 'Lindungi Daftar Aplikasi'],
+            ['spoofUname515', 'Spoof Kernel 5.15.xxx (App-Only)']
+          ];
+          content = `
+            <div class="card-3d card-pad" data-tilt="1" style="display:flex; flex-direction:column; gap:10px;">
+              <div class="row-between">
+                <div class="c-title">SUSFS ${meta.susfsVersion}</div>
+                <button class="pill-tag" onclick="window.MockingjayBridge.setSusfsOption('sysFolder', true); showToast('Pindai & sembunyikan jalur root selesai');">Pindai Otomatis</button>
+              </div>
+              ${rows.map(([k, l]) =>
+                `<div class="row-between"><span style="font-size:12px;">${l}</span>${swSmHtml(!!state.hide[k], `applySusfsOpt('${k}','${l}');`)}</div>`
+              ).join('')}
+              <div style="font-size:10px; color:var(--muted); line-height:1.4;">Spoof 5.15.xxx hanya aktif untuk aplikasi (UID &ge; 10000). Sistem/bpfloader Android 17 tetap membaca kernel 4.14.357 asli agar bebas bootloop.</div>
+            </div>`;
+        } else if (t === 'disguise') {
+          const bs = meta.bootSec || {};
+          content = `
+            <div class="card-3d card-pad" data-tilt="1" style="display:flex; flex-direction:column; gap:10px;">
+              <div class="row-between">
+                <div class="c-title">Status Bootloader Kernel</div>
+                <button class="pill-tag" onclick="checkBootSecNow()">Periksa</button>
+              </div>
+              <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; position:relative; z-index:2;">
+                <div class="pill-tag ${bs.verifiedGreen ? 'active' : ''}">Green ${bs.verifiedGreen ? '✓' : '✕'}</div>
+                <div class="pill-tag ${bs.flashLocked ? 'active' : ''}">Locked ${bs.flashLocked ? '✓' : '✕'}</div>
+                <div class="pill-tag ${bs.vbmetaLocked ? 'active' : ''}">VBMeta ${bs.vbmetaLocked ? '✓' : '✕'}</div>
+              </div>
+              <div style="position:relative; z-index:2;">
+                <div class="spec-lbl" style="margin-bottom:6px;">Samaran Identitas Perangkat</div>
+                <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px;">
+                  ${['Pixel 9 Pro', 'Galaxy S25', 'Xiaomi 15'].map(m => `<button class="pill-tag ${state.disguise.model === m ? 'active' : ''}" onclick="state.disguise.model='${m}'; renderPrivacy(); showToast('Preset identitas: ${m}');">${m}</button>`).join('')}
+                </div>
+              </div>
+              ${[['syncTz','Samakan Zona Waktu'],['softLoc','Lokasi Samaran Halus']].map(([k, l]) =>
+                `<div class="row-between"><span style="font-size:12px;">${l}</span>${swSmHtml(state.disguise[k], `state.disguise.${k}=!state.disguise.${k}; renderPrivacy(); showToast('${l} diperbarui');`)}</div>`
+              ).join('')}
+            </div>`;
+        } else {
+          content = `
+            <div class="card-3d card-pad" data-tilt="1" style="display:flex; flex-direction:column; gap:10px;">
+              ${[['privateRoute','DNS Pribadi Cloudflare'],['blockAds','Blokir Iklan Sistem (AdGuard DNS)']].map(([k, l]) =>
+                `<div class="row-between"><span style="font-size:12px;">${l}</span>${swSmHtml(state.net[k], `applyNetDns('${k}','${l}');`)}</div>`
+              ).join('')}
+              <div style="font-size:10.5px; color:var(--muted);">Pengaturan DNS Pribadi diterapkan langsung ke pengaturan global Android via root.</div>
+            </div>`;
+        }
+        document.getElementById('view-privacy').innerHTML = `
+          <div class="seg-bar" style="grid-template-columns:repeat(3,1fr);">
+            <button class="seg-btn ${t === 'hide' ? 'active' : ''}" onclick="state.privTab='hide'; renderPrivacy();">Sembunyi</button>
+            <button class="seg-btn ${t === 'disguise' ? 'active' : ''}" onclick="state.privTab='disguise'; renderPrivacy();">Samaran</button>
+            <button class="seg-btn ${t === 'net' ? 'active' : ''}" onclick="state.privTab='net'; renderPrivacy();">Jaringan</button>
+          </div>${content}`;
+      };
+
+      const origRenderSettings = window.renderSettings;
+      window.renderSettings = function () {
+        origRenderSettings();
+        const view = document.getElementById('view-settings');
+        if (!view) return;
+        view.querySelectorAll('button.pill-tag').forEach(btn => {
+          const oc = btn.getAttribute('onclick') || '';
+          if (oc.includes("state.sys.perf='")) {
+            const m = oc.match(/state\.sys\.perf='([^']+)'/);
+            if (m) btn.setAttribute('onclick', `state.sys.perf='${m[1]}'; window.MockingjayBridge.setPerfProfile('${m[1]}'); renderSettings(); showToast('Profil Kinerja: ${m[1]}');`);
+          }
+        });
+        view.querySelectorAll('button.sw-sm').forEach(sw => {
+          const oc = sw.getAttribute('onclick') || '';
+          if (oc.includes('state.sys.cloakApp')) {
+            sw.setAttribute('onclick', "event.stopPropagation(); spawnParticles(event); state.sys.cloakApp=!state.sys.cloakApp; window.MockingjayBridge.setCloakApp(state.sys.cloakApp); renderSettings(); showToast('Samaran ikon '+(state.sys.cloakApp?'aktif (Kalkulator Sistem)':'nonaktif'));");
+          } else if (oc.includes('state.sys.bootProtect')) {
+            sw.setAttribute('onclick', "event.stopPropagation(); spawnParticles(event); state.sys.bootProtect=!state.sys.bootProtect; window.MockingjayBridge.setBootProtect(state.sys.bootProtect); renderSettings(); showToast('Pelindung Gagal Nyala '+(state.sys.bootProtect?'aktif':'nonaktif'));");
+          }
+        });
+      };
+
+      function hydrate() {
+        try {
+          const init = JSON.parse(Bridge.getInitialStateJson());
+          meta.isManager = !!init.isManager;
+          meta.isNonKsu = !!init.isNonKsu;
+          meta.ksuVersion = init.ksuVersion || 0;
+          meta.hookMode = init.hookMode || 'Manual';
+          meta.susfsVersion = init.susfsVersion || 'v2.4.0';
+          meta.kernelRelease = init.kernelRelease || meta.kernelRelease;
+          meta.romLabel = init.romLabel || meta.romLabel;
+          meta.androidLabel = init.androidLabel || meta.androidLabel;
+          meta.statusText = init.isManager ? 'Aktif • Manager Eksklusif' : (init.isNonKsu ? 'Non-KSU • Bootloader Aman' : 'Perlu Kernel Mockingjay');
+
+          state.theme = init.theme || state.theme;
+          state.mode = init.mode || state.mode;
+          state.tilt = init.tilt !== false;
+          state.depth = init.depth || state.depth;
+          state.ksu = !!init.suEnabled;
+          state.susfs = !!init.susfsActive;
+          state.hide.spoofUname515 = !!init.spoofUname515;
+          state.qc.on = init.qcOn !== false;
+          state.qc.watt = init.qcWatt || 33;
+          state.qc.limit = init.qcLimit || 85;
+          state.qc.thermal = init.qcThermal !== false;
+          state.qc.direct = !!init.qcDirect;
+          state.qc.resetReboot = init.qcResetReboot !== false;
+          state.qc.temp = init.batteryTempC || 36;
+          state.sys.perf = init.perfProfile || 'Seimbang';
+          state.sys.cloakApp = !!init.cloakApp;
+          state.sys.bootProtect = init.bootProtect !== false;
+          state.net.blockAds = !!init.privateDnsEnabled;
+
+          document.documentElement.setAttribute('data-theme', state.theme);
+          document.documentElement.setAttribute('data-mode', state.mode);
+          syncHome();
+          syncQuickPanel();
+        } catch (e) {}
+      }
+
+      const prevOnload = window.onload;
+      window.onload = function () {
+        if (typeof prevOnload === 'function') prevOnload();
+        hydrate();
+        setInterval(() => {
+          if (document.visibilityState === 'visible' && state.tab === 'home') {
+            try {
+              const tel = JSON.parse(Bridge.getTelemetryJson());
+              if (typeof tel.batteryTempC === 'number') state.qc.temp = tel.batteryTempC;
+              syncHome();
+            } catch (e) {}
+          }
+        }, 4000);
+      };
+    })();
+  </script>
+
+</body>
+</html>

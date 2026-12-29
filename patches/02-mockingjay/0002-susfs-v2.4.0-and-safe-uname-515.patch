@@ -1,0 +1,336 @@
+diff --git a/KernelSU-Next/kernel/supercall/supercall.c b/KernelSU-Next/kernel/supercall/supercall.c
+index 8341a6dfc..b5bcc8183 100644
+--- a/KernelSU-Next/kernel/supercall/supercall.c
++++ b/KernelSU-Next/kernel/supercall/supercall.c
+@@ -222,6 +222,10 @@ int ksu_handle_sys_reboot(int magic1, int magic2, unsigned int cmd,
+             susfs_set_avc_log_spoofing(arg);
+             return 0;
+         }
++        if (cmd == CMD_SUSFS_SET_PRIORITY_UID_FILTER) {
++            susfs_set_priority_uid_filter(arg);
++            return 0;
++        }
+         if (cmd == CMD_SUSFS_SHOW_ENABLED_FEATURES) {
+             susfs_get_enabled_features(arg);
+             return 0;
+diff --git a/block/ioprio.c b/block/ioprio.c
+index 35bbbcae6..1ce0c5718 100644
+--- a/block/ioprio.c
++++ b/block/ioprio.c
+@@ -28,6 +28,9 @@
+ #include <linux/capability.h>
+ #include <linux/sched/user.h>
+ #include <linux/sched/task.h>
++#ifdef CONFIG_KSU_SUSFS
++#include <linux/susfs.h>
++#endif
+ #include <linux/syscalls.h>
+ #include <linux/security.h>
+ #include <linux/pid_namespace.h>
+@@ -100,8 +103,14 @@ SYSCALL_DEFINE3(ioprio_set, int, which, int, who, int, ioprio)
+ 				p = current;
+ 			else
+ 				p = find_task_by_vpid(who);
+-			if (p)
++			if (p) {
++#ifdef CONFIG_KSU_SUSFS
++				if (static_branch_unlikely(&susfs_is_priority_uid_filter_enabled) &&
++				    __kuid_val(current_uid()) >= 10000 && !uid_eq(task_uid(p), current_uid()))
++					break;
++#endif
+ 				ret = set_task_ioprio(p, ioprio);
++			}
+ 			break;
+ 		case IOPRIO_WHO_PGRP:
+ 			if (!who)
+@@ -109,6 +118,11 @@ SYSCALL_DEFINE3(ioprio_set, int, which, int, who, int, ioprio)
+ 			else
+ 				pgrp = find_vpid(who);
+ 			do_each_pid_thread(pgrp, PIDTYPE_PGID, p) {
++#ifdef CONFIG_KSU_SUSFS
++				if (static_branch_unlikely(&susfs_is_priority_uid_filter_enabled) &&
++				    __kuid_val(current_uid()) >= 10000 && !uid_eq(task_uid(p), current_uid()))
++					continue;
++#endif
+ 				ret = set_task_ioprio(p, ioprio);
+ 				if (ret)
+ 					break;
+@@ -120,8 +134,14 @@ SYSCALL_DEFINE3(ioprio_set, int, which, int, who, int, ioprio)
+ 				break;
+ 			if (!who)
+ 				user = current_user();
+-			else
++			else {
++#ifdef CONFIG_KSU_SUSFS
++				if (static_branch_unlikely(&susfs_is_priority_uid_filter_enabled) &&
++				    __kuid_val(current_uid()) >= 10000 && !uid_eq(uid, current_uid()))
++					break;
++#endif
+ 				user = find_user(uid);
++			}
+ 
+ 			if (!user)
+ 				break;
+@@ -188,8 +208,14 @@ SYSCALL_DEFINE2(ioprio_get, int, which, int, who)
+ 				p = current;
+ 			else
+ 				p = find_task_by_vpid(who);
+-			if (p)
++			if (p) {
++#ifdef CONFIG_KSU_SUSFS
++				if (static_branch_unlikely(&susfs_is_priority_uid_filter_enabled) &&
++				    __kuid_val(current_uid()) >= 10000 && !uid_eq(task_uid(p), current_uid()))
++					break;
++#endif
+ 				ret = get_task_ioprio(p);
++			}
+ 			break;
+ 		case IOPRIO_WHO_PGRP:
+ 			if (!who)
+@@ -198,6 +224,11 @@ SYSCALL_DEFINE2(ioprio_get, int, which, int, who)
+ 				pgrp = find_vpid(who);
+ 			read_lock(&tasklist_lock);
+ 			do_each_pid_thread(pgrp, PIDTYPE_PGID, p) {
++#ifdef CONFIG_KSU_SUSFS
++				if (static_branch_unlikely(&susfs_is_priority_uid_filter_enabled) &&
++				    __kuid_val(current_uid()) >= 10000 && !uid_eq(task_uid(p), current_uid()))
++					continue;
++#endif
+ 				tmpio = get_task_ioprio(p);
+ 				if (tmpio < 0)
+ 					continue;
+@@ -213,8 +244,14 @@ SYSCALL_DEFINE2(ioprio_get, int, which, int, who)
+ 			uid = make_kuid(current_user_ns(), who);
+ 			if (!who)
+ 				user = current_user();
+-			else
++			else {
++#ifdef CONFIG_KSU_SUSFS
++				if (static_branch_unlikely(&susfs_is_priority_uid_filter_enabled) &&
++				    __kuid_val(current_uid()) >= 10000 && !uid_eq(uid, current_uid()))
++					break;
++#endif
+ 				user = find_user(uid);
++			}
+ 
+ 			if (!user)
+ 				break;
+diff --git a/fs/susfs.c b/fs/susfs.c
+index f87985730..bfb9d3c5f 100644
+--- a/fs/susfs.c
++++ b/fs/susfs.c
+@@ -767,12 +767,31 @@ void susfs_set_uname(void __user **user_info) {
+ 
+ void susfs_spoof_uname(struct new_utsname* tmp) {
+ 	unsigned seq;
++	char rel[__NEW_UTS_LEN + 1];
++	char ver[__NEW_UTS_LEN + 1];
+ 
+ 	do {
+ 		seq = read_seqbegin(&susfs_uname_seqlock);
+-		strscpy(tmp->release, my_uname.release, __NEW_UTS_LEN);
+-		strscpy(tmp->version, my_uname.version, __NEW_UTS_LEN);
++		strscpy(rel, my_uname.release, sizeof(rel));
++		strscpy(ver, my_uname.version, sizeof(ver));
+ 	} while (read_seqretry(&susfs_uname_seqlock, seq));
++
++	/*
++	 * Mockingjay Android 14-17 bpfloader safety guard:
++	 * When spoofing a 5.x or 6.x major kernel version, only expose it to
++	 * untrusted/user apps (uid >= 10000) and SUSFS verification tools.
++	 * Core system processes (init, bpfloader, netbpfload, netd, modprobe)
++	 * always see the real 4.14.357 release to prevent GKI BPF bootloops.
++	 */
++	if ((rel[0] == '5' || rel[0] == '6') && rel[1] == '.' &&
++	    __kuid_val(current_uid()) < 10000 &&
++	    strncmp(current->comm, "ksu_susfs", 9) != 0 &&
++	    strncmp(current->comm, "libmjsusfs", 10) != 0) {
++		return;
++	}
++
++	strscpy(tmp->release, rel, __NEW_UTS_LEN);
++	strscpy(tmp->version, ver, __NEW_UTS_LEN);
+ }
+ #endif // #ifdef CONFIG_KSU_SUSFS_SPOOF_UNAME
+ 
+@@ -1203,6 +1222,33 @@ void susfs_add_sus_map(void __user **user_info) {
+ }
+ #endif // #ifdef CONFIG_KSU_SUSFS_SUS_MAP
+ 
++/* susfs priority uid filter (v2.4.0) */
++DEFINE_STATIC_KEY_FALSE(susfs_is_priority_uid_filter_enabled);
++
++void susfs_set_priority_uid_filter(void __user **user_info) {
++	struct st_susfs_priority_uid_filter info = {0};
++
++	if (copy_from_user(&info, (struct st_susfs_priority_uid_filter __user*)*user_info, sizeof(info))) {
++		info.err = -EFAULT;
++		goto out_copy_to_user;
++	}
++
++	if (info.enabled) {
++		static_branch_enable(&susfs_is_priority_uid_filter_enabled);
++		SUSFS_LOGI("enabling susfs_priority_uid_filter\n");
++	} else {
++		static_branch_disable(&susfs_is_priority_uid_filter_enabled);
++		SUSFS_LOGI("disabling susfs_priority_uid_filter\n");
++	}
++
++	info.err = 0;
++out_copy_to_user:
++	if (copy_to_user(&((struct st_susfs_priority_uid_filter __user*)*user_info)->err, &info.err, sizeof(info.err))) {
++		info.err = -EFAULT;
++	}
++	SUSFS_LOGI("CMD_SUSFS_SET_PRIORITY_UID_FILTER -> ret: %d\n", info.err);
++}
++
+ /* susfs avc log spoofing */
+ DEFINE_STATIC_KEY_FALSE(susfs_is_avc_log_spoofing_enabled);
+ 
+@@ -1305,6 +1351,9 @@ void susfs_get_enabled_features(void __user **user_info) {
+ 	if (info->err) goto out_copy_to_user;
+ 	buf_ptr = info->enabled_features + copied_size;
+ #endif
++	info->err = copy_config_to_buf("CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER\n", buf_ptr, &copied_size, SUSFS_ENABLED_FEATURES_SIZE);
++	if (info->err) goto out_copy_to_user;
++	buf_ptr = info->enabled_features + copied_size;
+ 
+ 	info->err = 0;
+ out_copy_to_user:
+diff --git a/include/linux/susfs.h b/include/linux/susfs.h
+index 125ec8faa..eb9a69f29 100644
+--- a/include/linux/susfs.h
++++ b/include/linux/susfs.h
+@@ -9,7 +9,7 @@
+ #include <linux/susfs_def.h>
+ #include <linux/statfs.h>
+ 
+-#define SUSFS_VERSION "v2.3.0"
++#define SUSFS_VERSION "v2.4.0"
+ #if LINUX_VERSION_CODE < KERNEL_VERSION(5,0,0)
+ #define SUSFS_VARIANT "NON-GKI"
+ #else
+@@ -165,6 +165,12 @@ struct st_susfs_avc_log_spoofing {
+ 	int                                     err;
+ };
+ 
++/* priority uid filter (SUSFS v2.4.0) */
++struct st_susfs_priority_uid_filter {
++	bool                                    enabled;
++	int                                     err;
++};
++
+ /* get enabled features */
+ struct st_susfs_enabled_features {
+ 	char                                    enabled_features[SUSFS_ENABLED_FEATURES_SIZE];
+@@ -230,6 +236,8 @@ void susfs_add_sus_map(void __user **user_info);
+ #endif
+ 
+ void susfs_set_avc_log_spoofing(void __user **user_info);
++void susfs_set_priority_uid_filter(void __user **user_info);
++extern struct static_key_false susfs_is_priority_uid_filter_enabled;
+ 
+ void susfs_get_enabled_features(void __user **user_info);
+ void susfs_show_variant(void __user **user_info);
+diff --git a/include/linux/susfs_def.h b/include/linux/susfs_def.h
+index ceadf45f8..ec9941089 100644
+--- a/include/linux/susfs_def.h
++++ b/include/linux/susfs_def.h
+@@ -45,6 +45,7 @@
+ #define CMD_SUSFS_SUS_SU 0x60000 /* deprecated */
+ #define CMD_SUSFS_ENABLE_AVC_LOG_SPOOFING 0x60010
+ #define CMD_SUSFS_ADD_SUS_MAP 0x60020
++#define CMD_SUSFS_SET_PRIORITY_UID_FILTER 0x60030
+ 
+ #define SUSFS_MAX_LEN_PATHNAME 256 // 256 should address many paths already unless you are doing some strange experimental stuff, then set your own desired length
+ #define SUSFS_FAKE_CMDLINE_OR_BOOTCONFIG_SIZE 8192 // 8192 is enough I guess
+diff --git a/kernel/sys.c b/kernel/sys.c
+index 8931f7d42..abfc46bb7 100644
+--- a/kernel/sys.c
++++ b/kernel/sys.c
+@@ -49,6 +49,9 @@
+ #include <linux/syscalls.h>
+ #include <linux/kprobes.h>
+ #include <linux/user_namespace.h>
++#ifdef CONFIG_KSU_SUSFS
++#include <linux/susfs.h>
++#endif
+ #include <linux/binfmts.h>
+ 
+ #include <linux/sched.h>
+@@ -217,8 +220,14 @@ SYSCALL_DEFINE3(setpriority, int, which, int, who, int, niceval)
+ 			p = find_task_by_vpid(who);
+ 		else
+ 			p = current;
+-		if (p)
++		if (p) {
++#ifdef CONFIG_KSU_SUSFS
++			if (static_branch_unlikely(&susfs_is_priority_uid_filter_enabled) &&
++			    __kuid_val(cred->uid) >= 10000 && !uid_eq(task_uid(p), cred->uid))
++				break;
++#endif
+ 			error = set_one_prio(p, niceval, error);
++		}
+ 		break;
+ 	case PRIO_PGRP:
+ 		if (who)
+@@ -226,6 +235,11 @@ SYSCALL_DEFINE3(setpriority, int, which, int, who, int, niceval)
+ 		else
+ 			pgrp = task_pgrp(current);
+ 		do_each_pid_thread(pgrp, PIDTYPE_PGID, p) {
++#ifdef CONFIG_KSU_SUSFS
++			if (static_branch_unlikely(&susfs_is_priority_uid_filter_enabled) &&
++			    __kuid_val(cred->uid) >= 10000 && !uid_eq(task_uid(p), cred->uid))
++				continue;
++#endif
+ 			error = set_one_prio(p, niceval, error);
+ 		} while_each_pid_thread(pgrp, PIDTYPE_PGID, p);
+ 		break;
+@@ -235,6 +249,11 @@ SYSCALL_DEFINE3(setpriority, int, which, int, who, int, niceval)
+ 		if (!who)
+ 			uid = cred->uid;
+ 		else if (!uid_eq(uid, cred->uid)) {
++#ifdef CONFIG_KSU_SUSFS
++			if (static_branch_unlikely(&susfs_is_priority_uid_filter_enabled) &&
++			    __kuid_val(cred->uid) >= 10000)
++				goto out_unlock;
++#endif
+ 			user = find_user(uid);
+ 			if (!user)
+ 				goto out_unlock;	/* No processes for this user */
+@@ -281,6 +300,11 @@ SYSCALL_DEFINE2(getpriority, int, which, int, who)
+ 		else
+ 			p = current;
+ 		if (p) {
++#ifdef CONFIG_KSU_SUSFS
++			if (static_branch_unlikely(&susfs_is_priority_uid_filter_enabled) &&
++			    __kuid_val(cred->uid) >= 10000 && !uid_eq(task_uid(p), cred->uid))
++				break;
++#endif
+ 			niceval = nice_to_rlimit(task_nice(p));
+ 			if (niceval > retval)
+ 				retval = niceval;
+@@ -292,6 +316,11 @@ SYSCALL_DEFINE2(getpriority, int, which, int, who)
+ 		else
+ 			pgrp = task_pgrp(current);
+ 		do_each_pid_thread(pgrp, PIDTYPE_PGID, p) {
++#ifdef CONFIG_KSU_SUSFS
++			if (static_branch_unlikely(&susfs_is_priority_uid_filter_enabled) &&
++			    __kuid_val(cred->uid) >= 10000 && !uid_eq(task_uid(p), cred->uid))
++				continue;
++#endif
+ 			niceval = nice_to_rlimit(task_nice(p));
+ 			if (niceval > retval)
+ 				retval = niceval;
+@@ -303,6 +332,11 @@ SYSCALL_DEFINE2(getpriority, int, which, int, who)
+ 		if (!who)
+ 			uid = cred->uid;
+ 		else if (!uid_eq(uid, cred->uid)) {
++#ifdef CONFIG_KSU_SUSFS
++			if (static_branch_unlikely(&susfs_is_priority_uid_filter_enabled) &&
++			    __kuid_val(cred->uid) >= 10000)
++				goto out_unlock;
++#endif
+ 			user = find_user(uid);
+ 			if (!user)
+ 				goto out_unlock;	/* No processes for this user */

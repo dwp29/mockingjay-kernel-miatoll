@@ -1,0 +1,133 @@
+diff --git a/fs/proc/cmdline.c b/fs/proc/cmdline.c
+index 270e41806..bea1fbca6 100644
+--- a/fs/proc/cmdline.c
++++ b/fs/proc/cmdline.c
+@@ -3,12 +3,110 @@
+ #include <linux/init.h>
+ #include <linux/proc_fs.h>
+ #include <linux/seq_file.h>
++#include <linux/string.h>
++#include <asm/setup.h>
+ 
+ #ifdef CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG
+ extern struct static_key_false susfs_is_fake_cmdline_or_bootconfig_buffer_set;
+ extern void susfs_spoof_cmdline_or_bootconfig(struct seq_file *m);
+ #endif
+ 
++static char mockingjay_cmdline[COMMAND_LINE_SIZE];
++
++static bool mj_append_tok(char *dst, size_t dst_size, size_t *pos, const char *tok, size_t tlen)
++{
++	size_t need = (*pos > 0 ? 1 : 0) + tlen;
++
++	if (*pos + need >= dst_size)
++		return false;
++	if (*pos > 0)
++		dst[(*pos)++] = ' ';
++	memcpy(dst + *pos, tok, tlen);
++	*pos += tlen;
++	dst[*pos] = '\0';
++	return true;
++}
++
++static bool mj_match_prefix(const char *tok, size_t tlen, const char *prefix)
++{
++	size_t plen = strlen(prefix);
++
++	return tlen >= plen && strncmp(tok, prefix, plen) == 0;
++}
++
++void mockingjay_sanitize_cmdline(const char *src, char *dst, size_t dst_size)
++{
++	const char *p = src;
++	size_t pos = 0;
++	bool seen_verified = false;
++	bool seen_locked = false;
++	bool seen_vbmeta = false;
++
++	if (!dst || dst_size == 0)
++		return;
++	dst[0] = '\0';
++	if (!src)
++		return;
++
++	while (*p) {
++		const char *tok;
++		size_t tlen;
++		const char *repl = NULL;
++
++		while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r')
++			p++;
++		if (!*p)
++			break;
++		tok = p;
++		while (*p && *p != ' ' && *p != '\t' && *p != '\n' && *p != '\r')
++			p++;
++		tlen = (size_t)(p - tok);
++
++		if (mj_match_prefix(tok, tlen, "androidboot.verifiedbootstate=")) {
++			repl = "androidboot.verifiedbootstate=green";
++			seen_verified = true;
++		} else if (mj_match_prefix(tok, tlen, "androidboot.flash.locked=")) {
++			repl = "androidboot.flash.locked=1";
++			seen_locked = true;
++		} else if (mj_match_prefix(tok, tlen, "androidboot.vbmeta.device_state=")) {
++			repl = "androidboot.vbmeta.device_state=locked";
++			seen_vbmeta = true;
++		} else if (mj_match_prefix(tok, tlen, "androidboot.veritymode=")) {
++			repl = "androidboot.veritymode=enforcing";
++		} else if (mj_match_prefix(tok, tlen, "androidboot.warranty_bit=")) {
++			repl = "androidboot.warranty_bit=0";
++		} else if (mj_match_prefix(tok, tlen, "androidboot.oem_locked=")) {
++			repl = "androidboot.oem_locked=1";
++		} else if (mj_match_prefix(tok, tlen, "androidboot.hw_VerifyStatus=")) {
++			repl = "androidboot.hw_VerifyStatus=green";
++		} else if (tlen == strlen("androidboot.selinux=permissive") &&
++			   strncmp(tok, "androidboot.selinux=permissive", tlen) == 0) {
++			continue;
++		}
++
++		if (repl) {
++			if (!mj_append_tok(dst, dst_size, &pos, repl, strlen(repl)))
++				break;
++		} else {
++			if (!mj_append_tok(dst, dst_size, &pos, tok, tlen))
++				break;
++		}
++	}
++
++	if (!seen_verified) {
++		const char *s = "androidboot.verifiedbootstate=green";
++		mj_append_tok(dst, dst_size, &pos, s, strlen(s));
++	}
++	if (!seen_locked) {
++		const char *s = "androidboot.flash.locked=1";
++		mj_append_tok(dst, dst_size, &pos, s, strlen(s));
++	}
++	if (!seen_vbmeta) {
++		const char *s = "androidboot.vbmeta.device_state=locked";
++		mj_append_tok(dst, dst_size, &pos, s, strlen(s));
++	}
++}
++
+ static int cmdline_proc_show(struct seq_file *m, void *v)
+ {
+ #ifdef CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG
+@@ -18,7 +116,7 @@ static int cmdline_proc_show(struct seq_file *m, void *v)
+ 		return 0;
+ 	}
+ #endif
+-	seq_printf(m, "%s\n", saved_command_line);
++	seq_printf(m, "%s\n", mockingjay_cmdline[0] ? mockingjay_cmdline : saved_command_line);
+ 	return 0;
+ }
+ 
+@@ -36,6 +134,8 @@ static const struct file_operations cmdline_proc_fops = {
+ 
+ static int __init proc_cmdline_init(void)
+ {
++	mockingjay_sanitize_cmdline(saved_command_line, mockingjay_cmdline,
++				    sizeof(mockingjay_cmdline));
+ 	proc_create("cmdline", 0, NULL, &cmdline_proc_fops);
+ 	return 0;
+ }

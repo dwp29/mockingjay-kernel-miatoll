@@ -1,0 +1,26 @@
+diff --git a/KernelSU-Next/kernel/manager/apk_sign.c b/KernelSU-Next/kernel/manager/apk_sign.c
+index e4fa7d97a..b69ccbec7 100644
+--- a/KernelSU-Next/kernel/manager/apk_sign.c
++++ b/KernelSU-Next/kernel/manager/apk_sign.c
+@@ -117,7 +117,7 @@ static bool check_block(struct file *fp, loff_t *pos, loff_t block_end, unsigned
+ 	if (certificate_size > INT_MAX || certificate_size > (u64)(certificates_end - *pos))
+ 		return false;
+ 
+-#define CERT_MAX_LENGTH 1024
++#define CERT_MAX_LENGTH 2048
+ 	if (certificate_size != expected_size)
+ 		return false;
+ 
+@@ -315,10 +315,8 @@ static __always_inline bool check_v2_signature(char *path,
+ clean:
+ 	filp_close(fp, 0);
+ 
+-	if (v2_signing_valid && (v3_signing_exist || v3_1_signing_exist)) {
+-		pr_err("Unexpected v3 signature scheme found!\n");
+-		return false;
+-	}
++	if (v2_signing_valid && (v3_signing_exist || v3_1_signing_exist))
++		pr_info("v3 signature block found, v2 verified - accepted (Mockingjay)\n");
+ 
+ 	return v2_signing_valid;
+ }
