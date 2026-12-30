@@ -22,7 +22,7 @@ index 35bbbcae6..1ce0c5718 100644
  #include <linux/sched/user.h>
  #include <linux/sched/task.h>
 +#ifdef CONFIG_KSU_SUSFS
-+#include <linux/susfs.h>
++extern struct static_key_false susfs_is_priority_uid_filter_enabled;
 +#endif
  #include <linux/syscalls.h>
  #include <linux/security.h>
@@ -253,7 +253,7 @@ index 8931f7d42..abfc46bb7 100644
  #include <linux/kprobes.h>
  #include <linux/user_namespace.h>
 +#ifdef CONFIG_KSU_SUSFS
-+#include <linux/susfs.h>
++extern struct static_key_false susfs_is_priority_uid_filter_enabled;
 +#endif
  #include <linux/binfmts.h>
  

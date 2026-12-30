@@ -1,20 +1,23 @@
 diff --git a/fs/proc/cmdline.c b/fs/proc/cmdline.c
-index 270e41806..bea1fbca6 100644
+index 270e418..d36ec3d 100644
 --- a/fs/proc/cmdline.c
 +++ b/fs/proc/cmdline.c
-@@ -3,12 +3,110 @@
+@@ -3,22 +3,134 @@
  #include <linux/init.h>
  #include <linux/proc_fs.h>
  #include <linux/seq_file.h>
++#include <linux/slab.h>
++#include <linux/sched.h>
++#include <linux/cred.h>
++#include <linux/uidgid.h>
 +#include <linux/string.h>
-+#include <asm/setup.h>
  
  #ifdef CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG
  extern struct static_key_false susfs_is_fake_cmdline_or_bootconfig_buffer_set;
  extern void susfs_spoof_cmdline_or_bootconfig(struct seq_file *m);
  #endif
  
-+static char mockingjay_cmdline[COMMAND_LINE_SIZE];
++static char *mockingjay_cmdline;
 +
 +static bool mj_append_tok(char *dst, size_t dst_size, size_t *pos, const char *tok, size_t tlen)
 +{
@@ -112,22 +115,43 @@ index 270e41806..bea1fbca6 100644
 +
  static int cmdline_proc_show(struct seq_file *m, void *v)
  {
++	unsigned int uid;
  #ifdef CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG
-@@ -18,7 +116,7 @@ static int cmdline_proc_show(struct seq_file *m, void *v)
+-	if (static_branch_likely(&susfs_is_fake_cmdline_or_bootconfig_buffer_set)) {
++	if (static_branch_unlikely(&susfs_is_fake_cmdline_or_bootconfig_buffer_set)) {
+ 		susfs_spoof_cmdline_or_bootconfig(m);
+ 		seq_putc(m, '\n');
  		return 0;
  	}
  #endif
 -	seq_printf(m, "%s\n", saved_command_line);
-+	seq_printf(m, "%s\n", mockingjay_cmdline[0] ? mockingjay_cmdline : saved_command_line);
++	/*
++	 * Core UID 0 daemons (first_stage_init / fs_mgr / AvbHandle) MUST read
++	 * the real saved_command_line so AVB 2.0 unlocked custom ROMs boot.
++	 * Expose spoofed locked tokens only to Android apps and adb shell.
++	 */
++	uid = __kuid_val(current_uid());
++	if (mockingjay_cmdline && mockingjay_cmdline[0] &&
++	    (uid >= 10000 || uid == 2000))
++		seq_printf(m, "%s\n", mockingjay_cmdline);
++	else
++		seq_printf(m, "%s\n", saved_command_line);
  	return 0;
  }
  
-@@ -36,6 +134,8 @@ static const struct file_operations cmdline_proc_fops = {
+@@ -36,6 +148,15 @@ static const struct file_operations cmdline_proc_fops = {
  
  static int __init proc_cmdline_init(void)
  {
-+	mockingjay_sanitize_cmdline(saved_command_line, mockingjay_cmdline,
-+				    sizeof(mockingjay_cmdline));
++	if (saved_command_line) {
++		size_t alloc_size = strlen(saved_command_line) + 256;
++		char *buf = kmalloc(alloc_size, GFP_KERNEL);
++
++		if (buf) {
++			mockingjay_sanitize_cmdline(saved_command_line, buf, alloc_size);
++			mockingjay_cmdline = buf;
++		}
++	}
  	proc_create("cmdline", 0, NULL, &cmdline_proc_fops);
  	return 0;
  }

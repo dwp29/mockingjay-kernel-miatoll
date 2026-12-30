@@ -1,4 +1,4 @@
-# Mockingjay Kernel v1.0 — Pinned Upstream Sources & Toolchain
+# Mockingjay Kernel v1.1 — Pinned Upstream Sources & Toolchain
 
 [kernel_base]
 repository = https://github.com/Saamitk/kernel_xiaomi_sm6250-switchoff
@@ -10,7 +10,8 @@ linux_version = 4.14.357-openela
 [reference_patches]
 repository = https://github.com/dwp29/Syntenthica
 branch = arena/96cbd65a-synthentica
-backport_reference = https://github.com/JGRyuuTB/ZERO-002-RTX-Kernel (commits d05b282e, ff2500c8)
+synthetica_3_2_symvers_sha256 = 1ce7153529b53f3f4bf361ea2e061ec575e712cd47cc5a0f10a854cf91d19ac3
+synthetica_3_2_module_layout = 0xed5659d1
 
 [toolchain]
 name = Neutron Clang 06092026 (LLVM 24.0.0git)

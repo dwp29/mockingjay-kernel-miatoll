@@ -64,6 +64,32 @@ int main(void) {
     mockingjay_sanitize_cmdline("androidboot.verifiedbootstate=orange extra", tiny, sizeof(tiny));
     assert(tiny[sizeof(tiny)-1] == '\0' || strlen(tiny) < sizeof(tiny));
 
+    /* 3,500+ byte Qualcomm SM7125 command line non-truncation check */
+    static char long_src[4096];
+    static char long_dst[4352];
+    size_t off = 0;
+    off += (size_t)snprintf(long_src + off, sizeof(long_src) - off,
+        "rcupdate.rcu_expedited=1 androidboot.verifiedbootstate=orange "
+        "androidboot.flash.locked=0 androidboot.vbmeta.device_state=unlocked "
+        "androidboot.veritymode=disabled ");
+    for (int i = 0; i < 160 && off < 3650; i++) {
+        off += (size_t)snprintf(long_src + off, sizeof(long_src) - off,
+            "qcom.pad_%03d=val_%05d ", i, i * 37);
+    }
+    off += (size_t)snprintf(long_src + off, sizeof(long_src) - off,
+        "androidboot.bootdevice=1d84000.ufshc androidboot.hardware=qcom trailing_marker=miatoll_ok");
+    assert(strlen(long_src) >= 3500);
+    mockingjay_sanitize_cmdline(long_src, long_dst, strlen(long_src) + 256);
+    assert(strstr(long_dst, "androidboot.verifiedbootstate=green"));
+    assert(strstr(long_dst, "androidboot.flash.locked=1"));
+    assert(strstr(long_dst, "androidboot.vbmeta.device_state=locked"));
+    assert(strstr(long_dst, "androidboot.veritymode=enforcing"));
+    assert(strstr(long_dst, "androidboot.bootdevice=1d84000.ufshc"));
+    assert(strstr(long_dst, "androidboot.hardware=qcom"));
+    assert(strstr(long_dst, "trailing_marker=miatoll_ok"));
+    assert(!strstr(long_dst, "orange"));
+    assert(!strstr(long_dst, "unlocked"));
+
     printf("CMDLINE_TESTS_OK\n");
     return 0;
 }
@@ -75,6 +101,13 @@ int main(void) {
             subprocess.run(["gcc", "-std=c11", "-O2", "-Wall", "-Wextra", str(c_file), "-o", str(exe)], check=True)
             res = subprocess.run([str(exe)], check=True, text=True, capture_output=True)
             self.assertIn("CMDLINE_TESTS_OK", res.stdout)
+
+        # Verify dynamic kmalloc allocation and UID-gating so PID 1 init reads raw saved_command_line
+        self.assertIn("kmalloc(alloc_size, GFP_KERNEL)", src_text)
+        self.assertNotIn("COMMAND_LINE_SIZE", src_text)
+        self.assertIn("(uid >= 10000 || uid == 2000)", src_text)
+        self.assertIn("seq_printf(m, \"%s\\n\", saved_command_line);", src_text)
+        self.assertIn("static_branch_unlikely(&susfs_is_fake_cmdline_or_bootconfig_buffer_set)", src_text)
 
 
 class TestApkSignParser(unittest.TestCase):
@@ -223,9 +256,78 @@ class TestReleaseArtifacts(unittest.TestCase):
                 self.assertNotIn("block=/dev/block", ak)
                 self.assertIn("IS_SLOT_DEVICE=0;", ak)
                 self.assertNotIn("androidboot.selinux=permissive", ak)
+                self.assertIn('MJ_VERSION="1.1"', ak)
+                core = z.read("tools/ak3-core.sh").decode("utf-8")
+                self.assertIn("d33c01c2fd84faff24c8b80b60ed32df735fc966cff2472b1d30403c3e6fec1f", core)
+                info = json.loads(z.read("BUILD-INFO.txt").decode("utf-8"))
+                self.assertEqual(info["version"], "1.1")
+                if expect_ksu:
+                    self.assertIn("00-mockingjay-bootlocked.sh", ak)
+                    self.assertIn("resetprop -n ro.boot.verifiedbootstate green", ak)
                 for exe in ("anykernel.sh", "tools/fix-avb", "tools/ak3-core.sh", "META-INF/com/google/android/update-binary"):
                     mode = (z.getinfo(exe).external_attr >> 16) & 0o777
                     self.assertEqual(mode, 0o755, f"{zpath.name}:{exe} mode={oct(mode)}")
+
+    def test_symvers_signed_modules_and_images(self) -> None:
+        import gzip
+        import io
+        ksu_dir = RELEASE / "build-ksu"
+        nonksu_dir = RELEASE / "build-nonksu"
+        if not (ksu_dir / "Module.symvers").is_file() or not (ksu_dir / "Image.gz").is_file():
+            self.skipTest("Kernel build outputs not present yet")
+
+        sym_bytes = (ksu_dir / "Module.symvers").read_bytes()
+        sym_lines = sym_bytes.decode("utf-8").splitlines()
+        self.assertEqual(len(sym_lines), 12236)
+        self.assertEqual(
+            hashlib.sha256(sym_bytes).hexdigest(),
+            "1ce7153529b53f3f4bf361ea2e061ec575e712cd47cc5a0f10a854cf91d19ac3",
+        )
+        layout = [l for l in sym_lines if "\tmodule_layout\t" in l]
+        self.assertEqual(len(layout), 1)
+        self.assertTrue(layout[0].startswith("0xed5659d1\t"))
+
+        # Signed modules must contain appended module signature trailer
+        kos = list((ksu_dir / "modules").glob("*.ko"))
+        self.assertGreater(len(kos), 0)
+        for ko in kos:
+            self.assertIn(b"~Module signature appended~", ko.read_bytes(), f"Unsigned module: {ko.name}")
+
+        # Verify KSU Image.gz embeds exact IKCONFIG, package name, and Manager cert hash
+        ksu_raw = gzip.decompress((ksu_dir / "Image.gz").read_bytes())
+        cfg_bytes = (ksu_dir / "generated.config.txt").read_bytes()
+        a = ksu_raw.index(b"IKCFG_ST") + 8
+        b = ksu_raw.index(b"IKCFG_ED")
+        self.assertEqual(gzip.GzipFile(fileobj=io.BytesIO(ksu_raw[a:b])).read(), cfg_bytes)
+        self.assertIn(PIN["package_name"].encode("ascii"), ksu_raw)
+        self.assertIn(PIN["cert_sha256"].encode("ascii"), ksu_raw)
+        self.assertIn(b"4.14.357-openela-mockingjay-1.1", ksu_raw)
+
+        # Verify Non-KSU Image.gz contains zero KernelSU traces
+        if (nonksu_dir / "Image.gz").is_file():
+            nk_raw = gzip.decompress((nonksu_dir / "Image.gz").read_bytes())
+            self.assertNotIn(b"KernelSU", nk_raw)
+            self.assertIn(b"4.14.357-openela-mockingjay-1.1-nonksu", nk_raw)
+
+    def test_log_collector_zip(self) -> None:
+        cz = RELEASE / "Mockingjay-Boot-Log-Collector.zip"
+        if not cz.is_file():
+            self.skipTest("Log collector zip not built yet")
+        expected = {
+            "META-INF/com/google/android/update-binary": 0o755,
+            "collector.sh": 0o755,
+            "META-INF/com/google/android/updater-script": 0o644,
+            "README-ID.txt": 0o644,
+        }
+        with zipfile.ZipFile(cz) as z:
+            self.assertIsNone(z.testzip())
+            self.assertEqual(set(z.namelist()), set(expected))
+            for name, want_mode in expected.items():
+                mode = (z.getinfo(name).external_attr >> 16) & 0o777
+                self.assertEqual(mode, want_mode, f"{name} mode={oct(mode)}")
+            script = z.read("collector.sh").decode("utf-8")
+            self.assertIn("/sdcard/Mockingjay", script)
+            self.assertIn("Mockingjay-logs", script)
 
 
 class TestNoMountAndSusfsHelper(unittest.TestCase):

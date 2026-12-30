@@ -1,25 +1,30 @@
 #!/usr/bin/env python3
-"""Package Mockingjay Kernel KSU and Non-KSU AnyKernel3 zips + signed modules zip."""
+"""Package Mockingjay Kernel KSU and Non-KSU AnyKernel3 zips + signed modules + boot log collector."""
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
 from pathlib import Path
-import sys
 import zipfile
 
 DONOR_ZIP = Path("/tmp/ref-synthetica/release/Synthetica-2.0.zip")
 DONOR_KSUD = Path("/tmp/build-cache/donors/ksud")
 FIX_AVB_ARM = Path("/tmp/build-cache/fix-avb-arm")
+REF_COLLECTOR_SH = Path("/tmp/ref-synthetica/build-kit/ci/log-collector/collector.sh")
 EXPECTED_KSUD_SHA = "52ba3da465459bfbac98dd25c53f8d31f93ee5a8ee89d84f67a28fe0d18cdef2"
 EXPECTED_CORE_SHA = "0544478d92865e2f16aab00676de475af8bbbb0abecea738716f4aea3f484c9b"
 MARKER = b"  blockdev --setrw $BLOCK 2>/dev/null;\n"
 AVB_PATCH = (
-    b'  # Mockingjay cross-ROM unsigned embedded AVB repair (Project Infinity 4.1/4.3 A17, etc.)\n'
-    b'  # Non-AVB and signed-AVB boot images pass through completely untouched.\n'
-    b'  "$BIN/fix-avb" --if-unsigned "$AKHOME/boot-new.img" "$BIN/busybox" '
-    b'|| abort "Unsigned AVB repair failed; boot not written.";\n'
+    b'  # Cross-ROM unsigned embedded AVB repair (Project Infinity X 4.1/4.3 A17, upgrades, etc.).\n'
+    b'  # Non-AVB or signed-AVB boot images (e.g. Lunaris A16) pass through untouched.\n'
+    b'  mj_orig_sha=$($BIN/busybox sha256sum "$BOOTIMG" | $BIN/busybox cut -d\' \' -f1);\n'
+    b'  if [ "$mj_orig_sha" = "d33c01c2fd84faff24c8b80b60ed32df735fc966cff2472b1d30403c3e6fec1f" ]; then\n'
+    b'    ui_print "Infinity 4.1: repairing unsigned embedded AVB hash...";\n'
+    b'    "$BIN/fix-avb" "$AKHOME/boot-new.img" "$BIN/busybox" || abort "AVB repair failed; boot not written.";\n'
+    b'  else\n'
+    b'    "$BIN/fix-avb" --if-unsigned "$AKHOME/boot-new.img" "$BIN/busybox" || abort "Unsigned AVB repair failed; boot not written.";\n'
+    b'  fi;\n'
 )
 
 BANNER = r"""  __  __            _    _             _
@@ -28,7 +33,7 @@ BANNER = r"""  __  __            _    _             _
  | |  | | (_) | (__|   <| | | | | (_| | | (_| | |_| |
  |_|  |_|\___/ \___|_|\_\_|_| |_|\__, |_|\__,_|\__, |
                                  |___/         |___/
-        Mockingjay Kernel v1.0 | miatoll (A10-A17)
+        Mockingjay Kernel v1.1 | miatoll (A10-A17)
 """.encode("ascii")
 
 
@@ -38,13 +43,13 @@ def sha256(data: bytes) -> str:
 
 def build_anykernel_sh(variant: str) -> bytes:
     is_ksu = variant == "ksu"
-    uname = "4.14.357-openela-mockingjay-1.0" if is_ksu else "4.14.357-openela-mockingjay-1.0-nonksu"
+    uname = "4.14.357-openela-mockingjay-1.1" if is_ksu else "4.14.357-openela-mockingjay-1.1-nonksu"
     root_line = (
-        "KernelSU-Next (UAPI v4, manual hook) + SUSFS v2.4.0 + NoMount + Bootloader Spoof"
+        "KernelSU-Next (UAPI v4, manual hook) + SUSFS v2.4.0 + NoMount + Safe Bootloader Spoof"
         if is_ksu
-        else "Non-KSU (Zero Root Traces) + Kernel Bootloader Locked Spoof"
+        else "Non-KSU (Zero Root Traces) + Safe Kernel Bootloader Locked Spoof"
     )
-    kstring = f"Mockingjay 1.0 {'KSU' if is_ksu else 'Non-KSU'} — miatoll (A10-A17)"
+    kstring = f"Mockingjay 1.1 {'KSU' if is_ksu else 'Non-KSU'} — miatoll (A10-A17)"
 
     ksud_block = ""
     if is_ksu:
@@ -64,13 +69,31 @@ if [ -f ./ksud ]; then
     chown 0:0 /data/adb/ksud 2>/dev/null;
     chmod 0755 /data/adb/ksud 2>/dev/null;
     mkdir -p /data/adb/ksu/bin /data/adb/ksu/log /data/adb/ksu/cache 2>/dev/null;
-    mkdir -p /data/adb/modules /data/adb/modules_update 2>/dev/null;
+    mkdir -p /data/adb/modules /data/adb/modules_update /data/adb/service.d 2>/dev/null;
     chcon u:object_r:ksu_file:s0 /data/adb/ksud 2>/dev/null;
+    cat > /data/adb/service.d/00-mockingjay-bootlocked.sh <<'MJEOF'
+#!/system/bin/sh
+(
+  i=0
+  while [ "$(getprop sys.boot_completed)" != "1" ] && [ "$i" -lt 90 ]; do
+    sleep 2
+    i=$((i + 1))
+  done
+  [ -x /data/adb/ksud ] || exit 0
+  /data/adb/ksud resetprop -n ro.boot.verifiedbootstate green
+  /data/adb/ksud resetprop -n ro.boot.flash.locked 1
+  /data/adb/ksud resetprop -n ro.boot.vbmeta.device_state locked
+  /data/adb/ksud resetprop -n ro.boot.veritymode enforcing
+  /data/adb/ksud resetprop -n ro.boot.warranty_bit 0
+) >/dev/null 2>&1 &
+MJEOF
+    chown 0:0 /data/adb/service.d/00-mockingjay-bootlocked.sh 2>/dev/null;
+    chmod 0755 /data/adb/service.d/00-mockingjay-bootlocked.sh 2>/dev/null;
     if [ "$(stat -c %s /data/adb/ksud 2>/dev/null)" != "$(stat -c %s ./ksud 2>/dev/null)" ]; then
       ui_print "WARNING: ksud copy failed (data read-only?)";
       log_line "ksud=failed";
     else
-      ui_print "ksud: OK";
+      ui_print "ksud: OK (+ late-boot bootloader prop service)";
       log_line "ksud=installed";
     fi
   else
@@ -80,8 +103,8 @@ if [ -f ./ksud ]; then
 fi
 """
 
-    script = f"""### AnyKernel3 — Mockingjay Kernel v1.0 (Xiaomi miatoll, Android 10-17)
-MJ_VERSION="1.0"
+    script = f"""### AnyKernel3 — Mockingjay Kernel v1.1 (Xiaomi miatoll, Android 10-17)
+MJ_VERSION="1.1"
 MJ_VARIANT="{variant}"
 MJ_UNAME="{uname}"
 MJ_ROOT_LINE="{root_line}"
@@ -200,7 +223,7 @@ log_line "result=success"
 log_line "auto_reboot=no"
 
 ui_print " ";
-ui_print "  Done! Mockingjay Kernel installed.";
+ui_print "  Done! Mockingjay Kernel v$MJ_VERSION installed.";
 [ -n "$LOG_FILE" ] && ui_print "  Log: $LOG_FILE";
 ui_print "  No automatic reboot.";
 ui_print " ";
@@ -245,14 +268,15 @@ def package_variant(variant: str, build_dir: Path, out_zip: Path, manager_pin: d
     cert_sha = sha256(cert_file.read_bytes()) if cert_file.is_file() else ""
     info = {
         "name": "Mockingjay Kernel",
-        "version": "1.0",
+        "version": "1.1",
         "variant": variant,
-        "kernel_release": "4.14.357-openela-mockingjay-1.0" if variant == "ksu" else "4.14.357-openela-mockingjay-1.0-nonksu",
+        "kernel_release": "4.14.357-openela-mockingjay-1.1" if variant == "ksu" else "4.14.357-openela-mockingjay-1.1-nonksu",
         "devices": ["miatoll", "curtana", "excalibur", "gram", "joyeuse"],
         "android_support": "10-17 (AOSP, CAF/CLO, LineageOS, Project Infinity)",
         "root_stack": "KernelSU-Next UAPI v4 + SUSFS v2.4.0 + NoMount" if variant == "ksu" else "None (Non-KSU)",
-        "bootloader_locked_spoof": True,
-        "backports": ["MGLRU (with safety guards)", "UClamp", "futex_waitv (449)", "pidfd_getfd (438)", "faccessat2 (439)", "PR_SET_IO_FLUSHER/PR_GET_IO_FLUSHER", "MADV_COLD/MADV_PAGEOUT", "TCP BBR"],
+        "bootloader_locked_spoof": "UID-gated /proc/cmdline (UID >= 10000 || shell 2000; PID 1 init reads real cmdline) + late-boot resetprop service",
+        "backports": ["MGLRU (with safety guards)", "UClamp", "WALT/Schedtune", "TCP BBR", "EROFS", "FBE v2"],
+        "synthetica_3_2_parity": variant == "ksu",
         "exclusive_manager": manager_pin if variant == "ksu" else None,
         "image_sha256": sha256(image_gz),
         "fix_avb_sha256": sha256(fix_avb),
@@ -261,7 +285,7 @@ def package_variant(variant: str, build_dir: Path, out_zip: Path, manager_pin: d
     }
     files["BUILD-INFO.txt"] = (json.dumps(info, indent=2) + "\n").encode("utf-8")
     files["README-FLASH.txt"] = (
-        f"Mockingjay Kernel v1.0 ({variant.upper()}) — Xiaomi miatoll (Android 10-17)\n"
+        f"Mockingjay Kernel v1.1 ({variant.upper()}) — Xiaomi miatoll (Android 10-17)\n"
         f"Kernel release : {info['kernel_release']}\n"
         f"Image.gz SHA256: {info['image_sha256']}\n"
         f"fix-avb SHA256 : {info['fix_avb_sha256']}\n"
@@ -274,7 +298,7 @@ def package_variant(variant: str, build_dir: Path, out_zip: Path, manager_pin: d
         out_zip.unlink()
     with zipfile.ZipFile(out_zip, "x", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for name, data in sorted(files.items()):
-            zi = zipfile.ZipInfo(name, (2026, 12, 29, 0, 0, 0))
+            zi = zipfile.ZipInfo(name, (2026, 12, 30, 0, 0, 0))
             zi.create_system = 3
             executable = name in (
                 "META-INF/com/google/android/update-binary",
@@ -318,6 +342,53 @@ def package_modules(ksu_dir: Path, nonksu_dir: Path, out_zip: Path) -> dict:
     }
 
 
+def package_log_collector(out_zip: Path) -> dict:
+    text = REF_COLLECTOR_SH.read_text(encoding="utf-8")
+    text = text.replace("Synthetica Log Collector 1.0", "Mockingjay Boot Log Collector 1.1")
+    text = text.replace("Synthetica-logs", "Mockingjay-logs")
+    text = text.replace(
+        '"$ROOT/sdcard/Synthetica" "$ROOT/data/media/0/Synthetica"',
+        '"$ROOT/sdcard/Mockingjay" "$ROOT/data/media/0/Mockingjay" "$ROOT/sdcard/Synthetica" "$ROOT/data/media/0/Synthetica"',
+    )
+    text = text.replace(
+        '"$ROOT/external_sd/Synthetica" "$ROOT/sdcard1/Synthetica"',
+        '"$ROOT/external_sd/Mockingjay" "$ROOT/sdcard1/Mockingjay" "$ROOT/external_sd/Synthetica" "$ROOT/sdcard1/Synthetica"',
+    )
+    script = text.encode("utf-8")
+    readme = (
+        "Mockingjay Boot Log Collector 1.1 — diagnostik recovery, BUKAN installer kernel\n\n"
+        "Flash ZIP ini di TWRP/OrangeFox jika perangkat pernah gagal boot.\n"
+        "Skrip hanya membaca /sys/fs/pstore/*, /proc/last_kmsg, /tmp/recovery.log, dan\n"
+        "install-log di /sdcard/Mockingjay/, lalu menyimpan arsip ke /sdcard/Mockingjay-logs/.\n"
+        "Tidak melakukan flash, mount, wipe, reboot, atau mengubah partisi.\n"
+    ).encode("utf-8")
+    marker = b"# Standalone recovery diagnostics; update-binary is a shell script.\n"
+    files = {
+        "META-INF/com/google/android/update-binary": script,
+        "META-INF/com/google/android/updater-script": marker,
+        "collector.sh": script,
+        "README-ID.txt": readme,
+    }
+    out_zip.parent.mkdir(parents=True, exist_ok=True)
+    if out_zip.exists():
+        out_zip.unlink()
+    with zipfile.ZipFile(out_zip, "x", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for name, data in sorted(files.items()):
+            zi = zipfile.ZipInfo(name, (2026, 12, 30, 0, 0, 0))
+            zi.create_system = 3
+            executable = name in ("META-INF/com/google/android/update-binary", "collector.sh")
+            zi.external_attr = (0o100755 if executable else 0o100644) << 16
+            z.writestr(zi, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+    with zipfile.ZipFile(out_zip) as z:
+        assert z.testzip() is None
+        assert set(z.namelist()) == set(files)
+    return {
+        "zip": str(out_zip),
+        "bytes": out_zip.stat().st_size,
+        "sha256": sha256(out_zip.read_bytes()),
+    }
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--release-dir", type=Path, default=Path("/home/antigravity/mockingjay-release"))
@@ -329,6 +400,7 @@ def main() -> int:
         "ksu": package_variant("ksu", args.release_dir / "build-ksu", args.release_dir / "Mockingjay-1.0-KSU-miatoll-A10-A17.zip", pin),
         "nonksu": package_variant("nonksu", args.release_dir / "build-nonksu", args.release_dir / "Mockingjay-1.0-NonKSU-miatoll-A10-A17.zip", pin),
         "modules": package_modules(args.release_dir / "build-ksu", args.release_dir / "build-nonksu", args.release_dir / "Mockingjay-1.0-Signed-Modules.zip"),
+        "log_collector": package_log_collector(args.release_dir / "Mockingjay-Boot-Log-Collector.zip"),
     }
     print(json.dumps(res, indent=2))
     return 0

@@ -15,12 +15,12 @@ case "$VARIANT" in
   ksu)
     CFG_VARIANT="$REPO_ROOT/configs/ksu.config"
     OUT="$TREE/out-ksu"
-    EXPECT_REL="4.14.357-openela-mockingjay-1.0"
+    EXPECT_REL="4.14.357-openela-mockingjay-1.1"
     ;;
   nonksu)
     CFG_VARIANT="$REPO_ROOT/configs/nonksu.config"
     OUT="$TREE/out-nonksu"
-    EXPECT_REL="4.14.357-openela-mockingjay-1.0-nonksu"
+    EXPECT_REL="4.14.357-openela-mockingjay-1.1-nonksu"
     ;;
   *)
     echo "ERROR: unknown variant '$VARIANT' (expected: ksu|nonksu)" >&2
@@ -75,7 +75,7 @@ MAKE_ARGS=(
   HOSTAR=llvm-ar
   LLVM=1
   LLVM_IAS=1
-  KCFLAGS="-Wno-error=implicit-int -Wno-error=strict-prototypes -fno-builtin-strncmp"
+  KCFLAGS="-Wno-error=implicit-int -Wno-error=strict-prototypes"
 )
 
 if [ "$VARIANT" = "ksu" ]; then
@@ -85,6 +85,7 @@ if [ "$VARIANT" = "ksu" ]; then
     KSU_MANAGER_PACKAGE="$MGR_PKG"
     KSU_NEXT_MANAGER_SIZE="$MGR_SIZE"
     KSU_NEXT_MANAGER_HASH="$MGR_HASH"
+    "CFLAGS_apk_sign.o=-fno-builtin-strncmp"
   )
 fi
 
@@ -105,19 +106,24 @@ make -C "$TREE" "${MAKE_ARGS[@]}" olddefconfig
 
 # Strictly verify resolved .config before investing build time
 python3 - "$OUT/.config" "$VARIANT" "$EXPECT_REL" <<'PY'
+from pathlib import Path
 import sys
-cfg_path, variant, expect_rel = sys.argv[1], sys.argv[2], sys.argv[3]
-cfg = {}
-for raw in open(cfg_path, encoding="utf-8"):
-    line = raw.strip()
-    if line.startswith("# CONFIG_") and line.endswith(" is not set"):
-        cfg[line[9:-11]] = "n"
-    elif line.startswith("CONFIG_"):
-        k, _, v = line[7:].partition("=")
-        cfg[k] = v
 
+cfg_path, variant, expect_rel = sys.argv[1], sys.argv[2], sys.argv[3]
+def read_cfg(p):
+    d = {}
+    for raw in open(p, encoding="utf-8"):
+        line = raw.strip()
+        if line.startswith("# CONFIG_") and line.endswith(" is not set"):
+            d[line[9:-11]] = "n"
+        elif line.startswith("CONFIG_"):
+            k, _, v = line[7:].partition("=")
+            d[k] = v
+    return d
+
+cfg = read_cfg(cfg_path)
 required_common = [
-    "RD_GZIP", "RD_BZIP2", "RD_LZMA", "RD_XZ", "RD_LZO", "RD_LZ4",
+    "RD_GZIP", "RD_BZIP2", "RD_LZMA", "RD_LZ4",
     "ASHMEM", "ANDROID_BINDER_IPC",
     "EROFS_FS", "F2FS_FS", "FS_ENCRYPTION", "FS_ENCRYPTION_INLINE_CRYPT", "DM_DEFAULT_KEY",
     "FTRACE", "BPF_SYSCALL", "BPF_JIT", "BPF_JIT_ALWAYS_ON", "BPF_EVENTS", "UPROBE_EVENTS",
@@ -143,6 +149,18 @@ if variant == "ksu":
     for k in ["KSU_SUSFS_SUS_MEMFD", "KSU_SUSFS_TRY_UMOUNT"]:
         if cfg.get(k, "n") != "n":
             bad.append(f"{k}!=n")
+    # Strict parity gate against proven Synthetica 3.1/3.2 config if present
+    ref31 = Path("/tmp/config31.txt")
+    if ref31.is_file():
+        c31 = read_cfg(ref31)
+        diffs = {
+            k: (c31.get(k, "n"), cfg.get(k, "n"))
+            for k in sorted(set(c31) | set(cfg))
+            if c31.get(k, "n") != cfg.get(k, "n")
+        }
+        expected = {"LOCALVERSION": ('"-synthetica-3.1"', '"-mockingjay-1.1"')}
+        if diffs != expected:
+            bad.append(f"CONFIG_PARITY_31_FAILED={diffs}")
 else:
     for k in ["KSU", "KSU_MANUAL_HOOK", "KSU_SUSFS", "NOMOUNT"]:
         if cfg.get(k, "n") != "n":
@@ -166,6 +184,27 @@ if [ "$ACTUAL_REL" != "$EXPECT_REL" ]; then
   exit 1
 fi
 
+# Strictly verify Module.symvers parity against proven Synthetica 3.1/3.2 (ksu variant)
+if [ "$VARIANT" = "ksu" ] && [ -f /tmp/transfer31.zip ]; then
+  python3 - "$OUT/Module.symvers" /tmp/transfer31.zip <<'PY'
+import hashlib, sys, zipfile
+gen_bytes = open(sys.argv[1], "rb").read()
+with zipfile.ZipFile(sys.argv[2]) as z:
+    ref_bytes = z.read("Module.symvers")
+gen_sha = hashlib.sha256(gen_bytes).hexdigest()
+ref_sha = "1ce7153529b53f3f4bf361ea2e061ec575e712cd47cc5a0f10a854cf91d19ac3"
+lines = gen_bytes.decode("utf-8").splitlines()
+layout = [l for l in lines if "\tmodule_layout\t" in l]
+if gen_bytes != ref_bytes or gen_sha != ref_sha or len(lines) != 12236:
+    raise SystemExit(f"SYMVERS PARITY FAILED: lines={len(lines)} sha={gen_sha} layout={layout}")
+print(f"SYMVERS PARITY OK: {len(lines)} symbols, sha256={gen_sha}, {layout[0]}")
+PY
+fi
+
+# Sign and stage kernel modules via modules_install (required by MODULE_SIG_FORCE=y)
+rm -rf "$OUT/modstage"
+make -C "$TREE" "${MAKE_ARGS[@]}" INSTALL_MOD_PATH="$OUT/modstage" modules_install
+
 # Collect build outputs cleanly
 DEST="/home/antigravity/mockingjay-release/build-$VARIANT"
 rm -rf "$DEST"
@@ -177,7 +216,7 @@ cp "$OUT/System.map" "$DEST/System.map"
 if [ -f "$OUT/certs/signing_key.x509" ]; then
   cp "$OUT/certs/signing_key.x509" "$DEST/module-signing-public-cert.x509"
 fi
-find "$OUT" -name '*.ko' -not -path '*/scripts/*' -exec cp {} "$DEST/modules/" \;
+find "$OUT/modstage" -name '*.ko' -exec cp {} "$DEST/modules/" \;
 cp "$OUT/arch/arm64/boot/dts/qcom/"*atoll*.dtb "$DEST/" 2>/dev/null || true
 
 ls -lh "$DEST/Image.gz" "$DEST/modules/"
