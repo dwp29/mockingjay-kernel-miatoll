@@ -32,7 +32,9 @@ set +a
 
 cd "$MGR_DIR"
 chmod +x ./gradlew
-./gradlew assembleRelease --no-daemon
+GRADLE_INIT_ARGS=()
+[ -f /tmp/build-cache/mirror.init.gradle ] && GRADLE_INIT_ARGS=(-I /tmp/build-cache/mirror.init.gradle)
+./gradlew "${GRADLE_INIT_ARGS[@]}" assembleRelease --no-daemon
 
 UNSIGNED_APK="$(find "$MGR_DIR/app/build/outputs/apk/release" -name '*-unsigned.apk' | head -n 1)"
 [ -n "$UNSIGNED_APK" ] && [ -f "$UNSIGNED_APK" ] || { echo "ERROR: unsigned release APK not found" >&2; exit 1; }

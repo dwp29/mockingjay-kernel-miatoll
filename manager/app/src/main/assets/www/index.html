@@ -1354,11 +1354,11 @@
               <div class="card-3d card-half" data-tilt="1" style="cursor:pointer;" onclick="openQcModal()">
                 <div>
                   <div class="c-title">Isi Daya Cepat</div>
-                  <div id="qcSub" class="c-sub">45W • 41°C</div>
+                  <div id="qcSub" class="c-sub">33W • 36°C</div>
                 </div>
                 <div class="qc-bar">
-                  <div id="qcFill" class="qc-fill" style="width:67%;"></div>
-                  <div id="qcVal" class="qc-val">45W</div>
+                  <div id="qcFill" class="qc-fill" style="width:100%;"></div>
+                  <div id="qcVal" class="qc-val">33W</div>
                 </div>
                 <div class="row-between">
                   <span id="qcModeLbl" style="font-size:10.5px; font-weight:600; color:var(--muted);">Seimbang</span>
@@ -1383,10 +1383,10 @@
               </div>
 
               <!-- Tier 1: Full-width Kernel -->
-              <button class="spec-strip" onclick="copyText('Kernel: 4.14.357-openela-mockingbird')">
+              <button class="spec-strip" onclick="copyText('Kernel: 4.14.357-openela-mockingjay-1.0')">
                 <div style="min-width:0; flex:1;">
                   <div class="spec-lbl">Kernel</div>
-                  <div class="spec-kval">4.14.357-openela-mockingbird</div>
+                  <div class="spec-kval">4.14.357-openela-mockingjay-1.0</div>
                 </div>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
                   <rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
@@ -1499,33 +1499,29 @@
       wpOpacity: 25, wpBlur: 0,
       avatar: null, minConsoleName: '',
       ksu: true, susfs: true,
-      qc: { on: true, watt: 45, limit: 85, thermal: true, direct: false, resetReboot: true, temp: 41 },
+      qc: { on: true, watt: 33, limit: 85, thermal: true, direct: false, resetReboot: true, temp: 36, pct: 0, fccMa: 0, charging: false },
       appSearch: '', appFilter: 'Semua',
-      apps: [
-        { id: 'termux', name: 'Termux', sub: 'Terminal perintah', root: true, hidden: false, rule: 'Akses Penuh' },
-        { id: 'mt', name: 'MT Manager', sub: 'Pengelola berkas', root: true, hidden: false, rule: 'Akses Penuh' },
-        { id: 'swift', name: 'Swift Backup', sub: 'Cadangan aplikasi', root: true, hidden: false, rule: 'Akses Penuh' },
-        { id: 'adaway', name: 'AdAway', sub: 'Pemblokir iklan', root: true, hidden: false, rule: 'Standar' },
-        { id: 'bank', name: 'Mobile Banking', sub: 'Layanan perbankan', root: false, hidden: true, rule: 'Sembunyikan Total' },
-        { id: 'game', name: 'Game Booster', sub: 'Pengoptimal permainan', root: false, hidden: true, rule: 'Sembunyikan Total' }
-      ],
+      apps: [],
       modTab: 'installed', hubCat: 'Semua', hubSearch: '', linkUrl: '',
-      modules: [
-        { id: 'm1', name: 'Pelindung SUSFS v2.4.0', ver: 'v2.4.0', desc: 'Menjaga jejak root tetap tersembunyi di seluruh aplikasi.', on: true },
-        { id: 'm2', name: 'Penguat Kinerja Harian', ver: 'v1.8', desc: 'Menstabilkan suhu dan kelancaran sistem saat dipakai.', on: true },
-        { id: 'm3', name: 'Penjaga Privasi Aplikasi', ver: 'v2.1', desc: 'Melindungi aplikasi perbankan agar selalu berjalan lancar.', on: true },
-        { id: 'm4', name: 'Penyaring Iklan Sistem', ver: 'v6.1', desc: 'Menghilangkan iklan mengganggu di dalam aplikasi.', on: true }
-      ],
+      modules: [],
       hub: [
-        { id: 'h1', name: 'Perisai Privasi Otomatis', ver: 'v2.4', cat: 'Privasi', desc: 'Menyelaraskan daftar aplikasi tersembunyi secara otomatis.', detail: '• Pembaruan dukungan Android 17\n• Peningkatan kecepatan pindai otomatis', st: 'idle', pct: 0 },
-        { id: 'h2', name: 'Penghemat Daya Pintar', ver: 'v1.9', cat: 'Kinerja', desc: 'Mengurangi konsumsi baterai saat layar sedang mati.', detail: '• Lebih hemat hingga 15% saat siaga\n• Aman untuk notifikasi pesan', st: 'idle', pct: 0 },
-        { id: 'h3', name: 'Paket Ikon & Font Halus', ver: 'v3.0', cat: 'Tampilan', desc: 'Memperhalus tampilan huruf dan ikon di seluruh layar.', detail: '• Mendukung mode Terang dan Gelap\n• Ukuran berkas sangat ringan', st: 'idle', pct: 0 },
-        { id: 'h4', name: 'Jalur Cepat Nusantara', ver: 'v1.5', cat: 'Jaringan', desc: 'Mempercepat koneksi dan menjaga kestabilan jalur pribadi.', detail: '• Latensi lebih rendah\n• Pengaturan otomatis tanpa ribet', st: 'idle', pct: 0 }
+        { id: 'zn', moduleId: 'zygisksu', repo: 'Dr-TSNG/ZygiskNext', fallbackUrl: 'https://github.com/Dr-TSNG/ZygiskNext/releases/download/v1.5.4/Zygisk-Next-1.5.4-905-8e766fa-release.zip', name: 'Zygisk Next', ver: 'v1.5.4', cat: 'Zygisk', desc: 'Implementasi Zygisk mandiri untuk KernelSU & APatch.', detail: '• Repo: Dr-TSNG/ZygiskNext\n• Menyediakan API Zygisk untuk LSPosed/Vector, PlayIntegrityFork, dll.\n• Mengambil rilis terbaru otomatis dari GitHub.', st: 'idle', pct: 0, msg: '' },
+        { id: 'rz', moduleId: 'rezygisk', repo: 'PerformanC/ReZygisk', fallbackUrl: 'https://github.com/PerformanC/ReZygisk/releases/download/v1.0.0/ReZygisk-v1.0.0-release.zip', name: 'ReZygisk', ver: 'v1.0.0', cat: 'Zygisk', desc: 'Alternatif Zygisk open-source ringan dari PerformanC.', detail: '• Repo: PerformanC/ReZygisk\n• Alternatif Zygisk Next yang sepenuhnya open-source.\n• Tidak perlu dipasang bersamaan dengan Zygisk Next.', st: 'idle', pct: 0, msg: '' },
+        { id: 'nm', moduleId: 'nomount', repo: 'maxsteeel/nomount', fallbackUrl: 'https://github.com/maxsteeel/nomount/releases/download/v2.4.1/NoMount-v2.4.1-release-900.zip', name: 'NoMount Metamodule', ver: 'v2.4.1', cat: 'NoMount', desc: 'Metamodule resmi untuk kernel Mockingjay (CONFIG_NOMOUNT=y v20).', detail: '• Repo: maxsteeel/nomount\n• Mengalihkan file modul langsung di VFS tanpa jejak bind-mount.\n• Pasangan ideal kernel Mockingjay KSU.', st: 'idle', pct: 0, msg: '' },
+        { id: 'sus', moduleId: 'susfs4ksu', repo: 'sidex15/susfs4ksu-module', fallbackUrl: 'https://github.com/sidex15/susfs4ksu-module/releases/download/v1.5.2%2B_R28/ksu_module_susfs_1.5.2%2B.zip', name: 'SUSFS4KSU Module', ver: 'v1.5.2+_R28', cat: 'Privasi', desc: 'Konfigurasi userspace & WebUI untuk SUSFS v2.4.0.', detail: '• Repo: sidex15/susfs4ksu-module\n• Mengelola kstat, sus_path, sus_mount, dan uname spoof secara persisten.\n• Bekerja berdampingan dengan kontrol SUSFS bawaan Manager ini.', st: 'idle', pct: 0, msg: '' },
+        { id: 'pif', moduleId: 'playintegrityfix', repo: 'osm0sis/PlayIntegrityFork', fallbackUrl: 'https://github.com/osm0sis/PlayIntegrityFork/releases/download/v19/PlayIntegrityFork-v19.zip', name: 'Play Integrity Fork', ver: 'v19', cat: 'Privasi', desc: 'Membantu lulus Play Integrity DEVICE pada Android 10–17.', detail: '• Repo: osm0sis/PlayIntegrityFork\n• Fork aktif dari PlayIntegrityFix oleh osm0sis.\n• Membutuhkan Zygisk Next / ReZygisk.', st: 'idle', pct: 0, msg: '' },
+        { id: 'ts', moduleId: 'tricky_store', repo: '5ec1cff/TrickyStore', fallbackUrl: 'https://github.com/5ec1cff/TrickyStore/releases/download/1.4.1/Tricky-Store-v1.4.1-245-72b2e84-release.zip', name: 'Tricky Store', ver: 'v1.4.1', cat: 'Privasi', desc: 'Modifikasi rantai sertifikat keystore untuk verifikasi bootloader.', detail: '• Repo: 5ec1cff/TrickyStore\n• Mendukung spoofing keybox & target app.\n• Cocok dipadukan dengan Tricky Addon.', st: 'idle', pct: 0, msg: '' },
+        { id: 'ta', moduleId: 'TA_utl', repo: 'KOWX712/Tricky-Addon-Update-Target-List', fallbackUrl: 'https://github.com/KOWX712/Tricky-Addon-Update-Target-List/releases/download/v4.4/TrickyAddonModule-v4.4.zip', name: 'Tricky Addon (Target List)', ver: 'v4.4', cat: 'Privasi', desc: 'WebUI & pembaruan target.txt otomatis untuk Tricky Store.', detail: '• Repo: KOWX712/Tricky-Addon-Update-Target-List\n• Mempermudah pengelolaan daftar aplikasi di Tricky Store.', st: 'idle', pct: 0, msg: '' },
+        { id: 'bh', moduleId: 'bindhosts', repo: 'bindhosts/bindhosts', fallbackUrl: 'https://github.com/bindhosts/bindhosts/releases/download/v2.1.5/bindhosts.zip', name: 'bindhosts', ver: 'v2.1.5', cat: 'AdBlock', desc: 'Systemless hosts modern untuk pemblokiran iklan (AdAway compatible).', detail: '• Repo: bindhosts/bindhosts\n• Berfungsi dengan KernelSU, Magic Mount, dan NoMount.\n• Ringan tanpa memakan baterai seperti VPN lokal.', st: 'idle', pct: 0, msg: '' },
+        { id: 'slh', moduleId: 'systemless_hosts', repo: 'symbuzzer/systemless-hosts-KernelSU-module', fallbackUrl: 'https://github.com/symbuzzer/systemless-hosts-KernelSU-module/releases/download/v1.2.2/systemless-hosts-KernelSU-module.zip', name: 'Systemless Hosts (KSU)', ver: 'v1.2.2', cat: 'AdBlock', desc: 'Mount /system/etc/hosts agar AdAway root mode langsung aktif.', detail: '• Repo: symbuzzer/systemless-hosts-KernelSU-module\n• Wajib jika ingin memakai aplikasi AdAway dalam mode Root.', st: 'idle', pct: 0, msg: '' },
+        { id: 'vec', moduleId: 'vector', repo: 'JingMatrix/Vector', fallbackUrl: 'https://github.com/JingMatrix/Vector/releases/download/v2.2/Vector-v2.2-3080-Release.zip', name: 'LSPosed / Vector', ver: 'v2.2', cat: 'Zygisk', desc: 'Framework Xposed modern (rilis JingMatrix/LSPosed -> Vector).', detail: '• Repo: JingMatrix/Vector\n• Membutuhkan Zygisk Next atau ReZygisk.\n• Mendukung Android terbaru.', st: 'idle', pct: 0, msg: '' },
+        { id: 'za', moduleId: 'zygisk-assistant', repo: 'snake-4/Zygisk-Assistant', fallbackUrl: 'https://github.com/snake-4/Zygisk-Assistant/releases/download/v2.1.4/Zygisk-Assistant-v2.1.4-1013f8a-release.zip', name: 'Zygisk Assistant', ver: 'v2.1.4', cat: 'Zygisk', desc: 'Menyembunyikan jejak root/Zygisk pada aplikasi sensitif.', detail: '• Repo: snake-4/Zygisk-Assistant\n• Membantu membersihkan mount & trace Zygisk untuk perbankan.', st: 'idle', pct: 0, msg: '' },
+        { id: 'zd', moduleId: 'zygisk-detach', repo: 'j-hc/zygisk-detach', fallbackUrl: 'https://github.com/j-hc/zygisk-detach/releases/download/v1.24.0/zygisk-detach-v1.24.0.zip', name: 'zygisk-detach', ver: 'v1.24.0', cat: 'Zygisk', desc: 'Melepaskan tautan aplikasi dari pembaruan otomatis Play Store.', detail: '• Repo: j-hc/zygisk-detach\n• Membutuhkan Zygisk Next / ReZygisk.', st: 'idle', pct: 0, msg: '' }
       ],
       privTab: 'hide',
-      hide: { rootTrace: true, sysFolder: true, appList: true },
-      disguise: { model: 'Pixel 9 Pro', syncTz: true, softLoc: true, checked: true },
-      net: { privateRoute: true, autoLock: true, blockAds: true, loc: 'Singapura', bankDirect: true, browserPriv: true, mediaPriv: true },
+      hide: { rootTrace: true, sysFolder: true, appList: true, spoofUname515: false },
+      disguise: { model: 'Asli (miatoll)', liveModel: 'miatoll', selinuxStealth: false },
+      net: { dnsMode: 'opportunistic', dnsHost: '', hostsEnabled: false, hostsCount: 0, bindhostsActive: false, adawayInstalled: false, vpnActive: false, vpnIfaces: [], vpnStealth: false },
       sys: { perf: 'Seimbang', cloakApp: false, bootProtect: true }
     };
 
@@ -1967,7 +1963,7 @@
       } catch (e) { showToast(str); }
     }
     function copyAllSpecs() {
-      copyText('SYNTHETICA ReV | Kernel: 4.14.357-openela-mockingbird | Sistem ROM: Project Infinity 4.3 | Versi Android: Android 17 (CinnamonBun) | Pelindung: SUSFS v2.4.0 | Status: Aktif & Aman');
+      copyText('SYNTHETICA ReV | Kernel: 4.14.357-openela-mockingjay-1.0 | Sistem ROM: Project Infinity 4.3 | Versi Android: Android 17 | Pelindung: SUSFS v2.4.0 | Status: Aktif & Aman');
     }
 
     function syncHome() {
@@ -1985,12 +1981,13 @@
       const qcSw = document.getElementById('qcSw');
       if (qcSw) {
         qcSw.setAttribute('aria-checked', state.qc.on);
-        const w = state.qc.direct ? 'Langsung' : (state.qc.on ? state.qc.watt + 'W' : '12W');
-        const pct = state.qc.direct ? 16 : (state.qc.on ? Math.min(100, Math.round((state.qc.watt / 67) * 100)) : 22);
-        document.getElementById('qcSub').textContent = (state.qc.direct ? 'Pengisian Langsung' : state.qc.watt + 'W') + ' • ' + state.qc.temp + '°C';
+        const w = state.qc.direct ? 'Bypass' : (state.qc.on ? state.qc.watt + 'W' : '12W');
+        const pct = state.qc.direct ? 16 : (state.qc.on ? Math.min(100, Math.round((state.qc.watt / 33) * 100)) : 36);
+        const bp = state.qc.pct ? (' • ' + state.qc.pct + '%') : '';
+        document.getElementById('qcSub').textContent = (state.qc.direct ? 'Bypass Langsung' : (state.qc.on ? state.qc.watt + 'W Max' : '12W Standar')) + ' • ' + state.qc.temp + '°C' + bp;
         document.getElementById('qcVal').textContent = w;
         document.getElementById('qcFill').style.width = pct + '%';
-        document.getElementById('qcModeLbl').textContent = state.qc.direct ? 'Langsung' : (state.qc.on ? 'Seimbang' : 'Standar');
+        document.getElementById('qcModeLbl').textContent = state.qc.direct ? 'Bypass' : (state.qc.fccMa > 0 ? Math.round(state.qc.fccMa) + ' mA' : (state.qc.on ? 'Cepat' : 'Standar'));
       }
       const hf = document.getElementById('heroFrame');
       if (hf) {
@@ -2086,9 +2083,10 @@
       if (!isHub) {
         content = `<div style="display:flex; flex-direction:column; gap:10px;">
           <div class="card-3d card-pad row-between" data-tilt="1">
-            <div><div class="c-title" style="font-size:12.5px;">Modul Terpasang</div><div class="c-sub">${state.modules.length} tambahan aktif</div></div>
-            <button class="btn-primary" style="width:auto; padding:7px 12px; font-size:11px;" onclick="simInstallMod()">+ Pasang</button>
+            <div><div class="c-title" style="font-size:12.5px;">Modul Terpasang</div><div class="c-sub">${state.modules.length} modul terdeteksi</div></div>
+            <button class="btn-primary" style="width:auto; padding:7px 12px; font-size:11px;" onclick="simInstallMod()">+ Pasang ZIP</button>
           </div>
+          ${state.modules.length === 0 ? `<div class="card-3d card-pad" style="font-size:11.5px; color:var(--muted);">Belum ada modul terpasang. Buka tab Unduh untuk memasang Zygisk Next, ReZygisk, NoMount, Play Integrity Fork, dll.</div>` : ''}
           ${state.modules.map(m => `
             <div class="card-3d card-pad" data-tilt="1" style="display:flex; flex-direction:column; gap:8px;">
               <div class="row-between">
@@ -2096,7 +2094,10 @@
                 ${swSmHtml(m.on, `toggleMod('${m.id}')`)}
               </div>
               <div style="font-size:11px; color:var(--muted); position:relative; z-index:2;">${m.desc}</div>
-              <div><button class="pill-tag" onclick="openActionModal('${m.name}')">Jalankan</button></div>
+              <div style="display:flex; gap:6px; position:relative; z-index:2;">
+                <button class="pill-tag" onclick="openActionModal('${m.name}')">Jalankan</button>
+                <button class="pill-tag" onclick="removeMod('${m.id}')">Hapus</button>
+              </div>
             </div>
           `).join('')}
         </div>`;
@@ -2104,28 +2105,31 @@
         const q = state.hubSearch.toLowerCase();
         const list = state.hub.filter(x => {
           const mc = state.hubCat === 'Semua' || x.cat === state.hubCat;
-          const ms = !q || x.name.toLowerCase().includes(q) || x.desc.toLowerCase().includes(q);
+          const ms = !q || x.name.toLowerCase().includes(q) || x.desc.toLowerCase().includes(q) || (x.repo || '').toLowerCase().includes(q);
           return mc && ms;
         });
         content = `<div style="display:flex; flex-direction:column; gap:10px;">
-          <input class="input-box" value="${state.hubSearch}" oninput="state.hubSearch=this.value; renderModules();" placeholder="Cari modul tambahan..." />
+          <input class="input-box" value="${state.hubSearch}" oninput="state.hubSearch=this.value; renderModules();" placeholder="Cari modul (Zygisk, NoMount, Tricky, Hosts)..." />
           <div style="display:flex; gap:6px;">
-            <input class="input-box" value="${state.linkUrl}" oninput="state.linkUrl=this.value" placeholder="Impor tautan modul..." />
+            <input class="input-box" value="${state.linkUrl}" oninput="state.linkUrl=this.value" placeholder="Impor tautan HTTPS .zip modul..." />
             <button class="btn-primary" style="width:auto; flex-shrink:0;" onclick="importLink()">Impor</button>
           </div>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            ${['Semua', 'Privasi', 'Kinerja', 'Tampilan', 'Jaringan'].map(f => `<button class="pill-tag ${state.hubCat === f ? 'active' : ''}" onclick="state.hubCat='${f}'; renderModules();">${f}</button>`).join('')}
+            ${['Semua', 'Zygisk', 'NoMount', 'Privasi', 'AdBlock'].map(f => `<button class="pill-tag ${state.hubCat === f ? 'active' : ''}" onclick="state.hubCat='${f}'; renderModules();">${f}</button>`).join('')}
           </div>
-          ${list.map(x => `
+          ${list.map(x => {
+            const installed = state.modules.some(m => m.id === x.moduleId);
+            const btnTxt = x.st === 'dl' ? (x.msg || ('Mengunduh ' + x.pct + '%...')) : installed ? 'Terpasang ✓ (Pasang Ulang / Update)' : (x.st === 'done' ? 'Terpasang ✓ (Reboot)' : 'Unduh & Pasang');
+            return `
             <div class="card-3d card-pad" data-tilt="1" style="display:flex; flex-direction:column; gap:8px;">
               <div class="row-between">
-                <div style="min-width:0;"><div class="c-title">${x.name}</div><div class="c-sub">${x.ver} • ${x.cat}</div></div>
-                <button class="pill-tag" onclick="openDetailModal('${x.id}')">Lihat Detail</button>
+                <div style="min-width:0;"><div class="c-title">${x.name}</div><div class="c-sub">${x.ver} • ${x.cat} • ${x.repo}</div></div>
+                <button class="pill-tag" onclick="openDetailModal('${x.id}')">Detail</button>
               </div>
               <div style="font-size:11px; color:var(--muted); position:relative; z-index:2;">${x.desc}</div>
-              <button class="btn-primary" style="position:relative; z-index:2;" onclick="installHub('${x.id}')">${x.st === 'dl' ? 'Mengunduh ' + x.pct + '%...' : x.st === 'done' ? 'Sudah Terpasang ✓' : 'Unduh & Pasang'}</button>
-            </div>
-          `).join('')}
+              <button class="btn-primary" style="position:relative; z-index:2;" onclick="installHub('${x.id}')">${btnTxt}</button>
+            </div>`;
+          }).join('')}
         </div>`;
       }
       document.getElementById('view-modules').innerHTML = `
@@ -2135,51 +2139,36 @@
         </div>${content}`;
     }
     function toggleMod(id) { const m = state.modules.find(x => x.id === id); if (!m) return; m.on = !m.on; renderModules(); showToast(m.name + (m.on ? ' diaktifkan' : ' dinonaktifkan')); }
-    function simInstallMod() {
-      const n = 'Modul Tambahan #' + Math.floor(10 + Math.random() * 89);
-      state.modules.unshift({ id: 'm' + Date.now(), name: n, ver: 'v1.0', desc: 'Dipasang dari penyimpanan perangkat.', on: true });
-      renderModules(); showToast(n + ' berhasil dipasang');
-    }
-    function importLink() {
-      if (!state.linkUrl.trim()) return showToast('Tempel tautan terlebih dahulu');
-      const name = state.linkUrl.split('/').filter(Boolean).pop() || 'Modul Impor';
-      state.hub.unshift({ id: 'l' + Date.now(), name, ver: 'v1.0', cat: 'Privasi', desc: state.linkUrl, detail: '• Diimpor langsung dari tautan Anda', st: 'idle', pct: 0 });
-      state.linkUrl = ''; renderModules(); showToast('Tautan berhasil ditambahkan');
-    }
+    function removeMod(id) { showToast('Memerlukan Manager terpasang di kernel Mockingjay'); }
+    function simInstallMod() { showToast('Gunakan APK Manager di Android untuk memilih file ZIP modul'); }
+    function importLink() { showToast('Tempel tautan HTTPS ZIP di APK Manager'); }
     function openDetailModal(id) {
       const x = state.hub.find(i => i.id === id); if (!x) return;
       openModal(`
-        <div class="spec-lbl">Detail Modul</div>
+        <div class="spec-lbl">Detail Modul GitHub</div>
         <div class="c-title" style="font-size:16px;">${x.name} (${x.ver})</div>
         <div style="font-size:12px; color:var(--muted); line-height:1.5; white-space:pre-line;">${x.detail}</div>
-        <button class="btn-primary" onclick="closeModal(); installHub('${x.id}');">Unduh &amp; Pasang</button>
+        <div style="display:flex; gap:6px;">
+          <button class="btn-primary" onclick="closeModal(); installHub('${x.id}');">Unduh &amp; Pasang</button>
+          <button class="btn-ghost" onclick="window.MockingjayBridge ? window.MockingjayBridge.openExternalUrl('https://github.com/${x.repo}') : window.open('https://github.com/${x.repo}','_blank');">GitHub</button>
+        </div>
       `);
     }
     function installHub(id) {
-      const x = state.hub.find(i => i.id === id); if (!x || x.st !== 'idle') return;
-      x.st = 'dl'; x.pct = 25; renderModules();
-      const iv = setInterval(() => {
-        x.pct += 25;
-        if (x.pct >= 100) {
-          clearInterval(iv); x.st = 'done';
-          state.modules.unshift({ id: x.id, name: x.name, ver: x.ver, desc: x.desc, on: true });
-          showToast(x.name + ' berhasil dipasang');
-        }
-        renderModules();
-      }, 210);
+      const x = state.hub.find(i => i.id === id); if (!x) return;
+      showToast('Membuka rilis GitHub: ' + x.repo);
+      window.open('https://github.com/' + x.repo + '/releases/latest', '_blank');
     }
     function openActionModal(name) {
       state.minConsoleName = name;
       closeConsolePill();
       openModal(`
         <div class="row-between">
-          <div><div class="spec-lbl">Aktivitas Berjalan</div><div class="c-title" style="font-size:15px; margin-top:2px;">${name}</div></div>
+          <div><div class="spec-lbl">Output Modul</div><div class="c-title" style="font-size:15px; margin-top:2px;">${name}</div></div>
           <button class="pill-tag" onclick="minimizeConsole()">Kecilkan</button>
         </div>
         <div style="padding:12px; border-radius:12px; background:var(--surface-2); border:1px solid var(--border); font-size:11.5px; line-height:1.6;">
-          • Memeriksa kesiapan sistem...<br/>
-          • Menyelaraskan pelindung SUSFS v2.4.0...<br/>
-          • Selesai dengan aman.
+          Aksi modul dijalankan langsung melalui ksud pada perangkat root.
         </div>
         <button class="btn-primary" onclick="closeModal()">Tutup</button>
       `);
@@ -2194,64 +2183,13 @@
 
     function renderPrivacy() {
       const t = state.privTab;
-      let content = '';
-      if (t === 'hide') {
-        content = `
-          <div class="card-3d card-pad" data-tilt="1" style="display:flex; flex-direction:column; gap:10px;">
-            <div class="row-between">
-              <div class="c-title">SUSFS v2.4.0</div>
-              <button class="pill-tag" onclick="showToast('Pindai selesai • Semua jejak aman dan tersembunyi')">Pindai Otomatis</button>
-            </div>
-            ${[['rootTrace','Sembunyikan Jejak Root'],['sysFolder','Sembunyikan Folder Sistem'],['appList','Lindungi Daftar Aplikasi']].map(([k, l]) =>
-              `<div class="row-between"><span style="font-size:12px;">${l}</span>${swSmHtml(state.hide[k], `state.hide.${k}=!state.hide.${k}; renderPrivacy(); showToast('${l} '+(state.hide.${k}?'diaktifkan':'dimatikan'));`)}</div>`
-            ).join('')}
-          </div>`;
-      } else if (t === 'disguise') {
-        content = `
-          <div class="card-3d card-pad" data-tilt="1" style="display:flex; flex-direction:column; gap:10px;">
-            <div class="row-between">
-              <div class="c-title">Periksa Keamanan Perangkat</div>
-              <button class="pill-tag" onclick="showToast('Pemeriksaan keamanan lulus sempurna')">Periksa</button>
-            </div>
-            <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; position:relative; z-index:2;">
-              <div class="pill-tag active">Dasar ✓</div>
-              <div class="pill-tag active">Perangkat ✓</div>
-              <div class="pill-tag active">Penuh ✓</div>
-            </div>
-            <div style="position:relative; z-index:2;">
-              <div class="spec-lbl" style="margin-bottom:6px;">Samaran Identitas Perangkat</div>
-              <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px;">
-                ${['Pixel 9 Pro', 'Galaxy S25', 'Xiaomi 15'].map(m => `<button class="pill-tag ${state.disguise.model === m ? 'active' : ''}" onclick="state.disguise.model='${m}'; renderPrivacy(); showToast('Identitas disamarkan sebagai ${m}');">${m}</button>`).join('')}
-              </div>
-            </div>
-            ${[['syncTz','Samakan Zona Waktu'],['softLoc','Lokasi Samaran Halus']].map(([k, l]) =>
-              `<div class="row-between"><span style="font-size:12px;">${l}</span>${swSmHtml(state.disguise[k], `state.disguise.${k}=!state.disguise.${k}; renderPrivacy(); showToast('${l} '+(state.disguise.${k}?'diaktifkan':'dimatikan'));`)}</div>`
-            ).join('')}
-          </div>`;
-      } else {
-        content = `
-          <div class="card-3d card-pad" data-tilt="1" style="display:flex; flex-direction:column; gap:10px;">
-            ${[['privateRoute','Jalur Pribadi Tanpa Ikon VPN'],['autoLock','Kunci Jaringan Otomatis'],['blockAds','Blokir Iklan Sistem']].map(([k, l]) =>
-              `<div class="row-between"><span style="font-size:12px;">${l}</span>${swSmHtml(state.net[k], `state.net.${k}=!state.net.${k}; renderPrivacy(); showToast('${l} '+(state.net.${k}?'diaktifkan':'dimatikan'));`)}</div>`
-            ).join('')}
-            <div style="position:relative; z-index:2;">
-              <div class="spec-lbl" style="margin-bottom:6px;">Pilih Lokasi Jalur</div>
-              <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:6px;">
-                ${['Singapura', 'Jepang', 'Belanda', 'Langsung'].map(l => `<button class="pill-tag ${state.net.loc === l ? 'active' : ''}" onclick="state.net.loc='${l}'; renderPrivacy(); showToast('Lokasi jalur: ${l}');">${l}</button>`).join('')}
-              </div>
-            </div>
-            <div class="spec-lbl" style="margin-top:2px;">Atur Per Aplikasi</div>
-            ${[['bankDirect','Perbankan • Langsung'],['browserPriv','Peramban • Jalur Pribadi'],['mediaPriv','Media • Jalur Pribadi']].map(([k, l]) =>
-              `<div class="row-between"><span style="font-size:12px;">${l}</span>${swSmHtml(state.net[k], `state.net.${k}=!state.net.${k}; renderPrivacy(); showToast('${l} diperbarui');`)}</div>`
-            ).join('')}
-          </div>`;
-      }
       document.getElementById('view-privacy').innerHTML = `
         <div class="seg-bar" style="grid-template-columns:repeat(3,1fr);">
           <button class="seg-btn ${t === 'hide' ? 'active' : ''}" onclick="state.privTab='hide'; renderPrivacy();">Sembunyi</button>
           <button class="seg-btn ${t === 'disguise' ? 'active' : ''}" onclick="state.privTab='disguise'; renderPrivacy();">Samaran</button>
           <button class="seg-btn ${t === 'net' ? 'active' : ''}" onclick="state.privTab='net'; renderPrivacy();">Jaringan</button>
-        </div>${content}`;
+        </div>
+        <div class="card-3d card-pad" style="font-size:12px; color:var(--muted);">Menghubungkan ke layanan native kernel Mockingjay...</div>`;
     }
 
     function renderSettings() {
@@ -2331,19 +2269,19 @@
       const q = state.qc;
       openModal(`
         <div class="row-between">
-          <div><div class="spec-lbl">Isi Daya Cepat</div><div class="c-title" style="font-size:17px; margin-top:2px;">${q.direct ? 'Pengisian Langsung' : q.watt + 'W'}</div></div>
-          <span class="mono" style="font-size:12px; font-weight:700; color:var(--accent-2);">${q.temp}°C</span>
+          <div><div class="spec-lbl">Isi Daya Cepat (SM7125 qpnp-smb5)</div><div class="c-title" style="font-size:17px; margin-top:2px;">${q.direct ? 'Bypass (Charging Off)' : q.watt + 'W Max'}</div></div>
+          <span class="mono" style="font-size:12px; font-weight:700; color:var(--accent-2);">${q.temp}°C${q.pct ? ' • ' + q.pct + '%' : ''}</span>
         </div>
         <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:6px;">
-          ${[18, 33, 45, 67].map(w => `<button class="pill-tag ${q.watt === w ? 'active' : ''}" style="padding:8px;" onclick="state.qc.watt=${w}; syncHome(); openQcModal(); showToast('Daya diatur ke ${w}W');">${w}W</button>`).join('')}
+          ${[12, 18, 27, 33].map(w => `<button class="pill-tag ${q.watt === w ? 'active' : ''}" style="padding:8px;" onclick="state.qc.watt=${w}; state.qc.on=true; syncHome(); openQcModal(); showToast('Batas daya diatur ke ${w}W');">${w}W</button>`).join('')}
         </div>
         <div class="card-3d card-pad" style="display:flex; flex-direction:column; gap:10px;">
-          <div><div class="row-between" style="font-size:11.5px;"><span>Batas Pengisian Baterai</span><span class="mono">${q.limit}%</span></div><input type="range" min="70" max="100" step="5" value="${q.limit}" oninput="state.qc.limit=+this.value; openQcModal();" /></div>
-          <div class="row-between"><span style="font-size:12px;">Jaga Suhu</span>${swSmHtml(q.thermal, `state.qc.thermal=!state.qc.thermal; openQcModal(); showToast('Jaga Suhu diperbarui');`)}</div>
-          <div class="row-between"><span style="font-size:12px;">Pengisian Langsung</span>${swSmHtml(q.direct, `state.qc.direct=!state.qc.direct; syncHome(); openQcModal(); showToast('Pengisian Langsung diperbarui');`)}</div>
-          <div class="row-between"><span style="font-size:12px;">Reset Saat Mulai Ulang</span>${swSmHtml(q.resetReboot, `state.qc.resetReboot=!state.qc.resetReboot; openQcModal(); showToast('Reset Saat Mulai Ulang diperbarui');`)}</div>
+          <div><div class="row-between" style="font-size:11.5px;"><span>Batas Pengisian Baterai (Daemon)</span><span class="mono">${q.limit}%</span></div><input type="range" min="70" max="100" step="5" value="${q.limit}" oninput="state.qc.limit=+this.value; openQcModal();" /></div>
+          <div class="row-between"><span style="font-size:12px;">Jaga Suhu (Turun otomatis &ge;40.5°C)</span>${swSmHtml(q.thermal, `state.qc.thermal=!state.qc.thermal; openQcModal();`)}</div>
+          <div class="row-between"><span style="font-size:12px;">Bypass Langsung (charging_enabled=0)</span>${swSmHtml(q.direct, `state.qc.direct=!state.qc.direct; syncHome(); openQcModal();`)}</div>
+          <div class="row-between"><span style="font-size:12px;">Reset Saat Mulai Ulang</span>${swSmHtml(q.resetReboot, `state.qc.resetReboot=!state.qc.resetReboot; openQcModal();`)}</div>
         </div>
-        <button class="btn-primary" onclick="closeModal()">Simpan</button>
+        <button class="btn-primary" onclick="closeModal()">Simpan &amp; Terapkan</button>
       `);
     }
 
@@ -2455,7 +2393,7 @@
 
   <script>
     /* =========================================================================
-       MOCKINGJAY NATIVE BRIDGE INTEGRATION (100% preserves SYNTHETICA ReV UI)
+       MOCKINGJAY v1.1 NATIVE BRIDGE INTEGRATION (Zero Gimmicks, Real Kernel APIs)
        ========================================================================= */
     (function () {
       const Bridge = window.MockingjayBridge || null;
@@ -2469,11 +2407,15 @@
         romLabel: 'Project Infinity 4.3',
         androidLabel: 'Android 17',
         statusText: 'Aktif • Aman',
-        dnsHost: 'dns.adguard-dns.com',
-        bootSec: { verifiedGreen: true, flashLocked: true, vbmetaLocked: true, cmdlineOk: true }
+        bootSec: { verifiedGreen: true, flashLocked: true, vbmetaLocked: true, cmdlineOk: true },
+        nomount: { active: false, version: '', rules: 0, uids: 0, autoSync: false },
+        zygisk: { installed: false, provider: 'Belum Terpasang', moduleId: '', version: '', enabled: false, running: false },
+        hostsBusy: false
       };
 
-      state.hide.spoofUname515 = false;
+      function escHtml(s) {
+        return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
 
       function updateSpecsDom() {
         const ticker = document.querySelectorAll('.ticker-item');
@@ -2493,7 +2435,7 @@
           cells[1].setAttribute('onclick', `copyText('Versi Android: ${meta.androidLabel.replace(/'/g, '')}')`);
           cells[2].querySelector('.spec-val').textContent = `SUSFS ${meta.susfsVersion}`;
           cells[2].setAttribute('onclick', `copyText('Pelindung: SUSFS ${meta.susfsVersion}')`);
-          cells[3].querySelector('.spec-val').innerHTML = `<span class="live-dot"></span>${meta.statusText}`;
+          cells[3].querySelector('.spec-val').innerHTML = `<span class="live-dot"></span>${escHtml(meta.statusText)}`;
           cells[3].setAttribute('onclick', `copyText('Status: ${meta.statusText.replace(/'/g, '')}')`);
         }
 
@@ -2517,7 +2459,7 @@
       };
       window.copyAllSpecs = function () {
         window.copyText(
-          `SYNTHETICA ReV | Kernel: ${meta.kernelRelease} | ROM: ${meta.romLabel} | OS: ${meta.androidLabel} | Pelindung: SUSFS ${meta.susfsVersion} | Status: ${meta.statusText}`
+          `SYNTHETICA ReV v1.1 | Kernel: ${meta.kernelRelease} | ROM: ${meta.romLabel} | OS: ${meta.androidLabel} | Pelindung: SUSFS ${meta.susfsVersion} | Status: ${meta.statusText}`
         );
       };
 
@@ -2578,7 +2520,7 @@
         state.qc.on = !state.qc.on;
         syncHome();
         const res = Bridge.applyFastCharge(JSON.stringify(state.qc));
-        showToast(res.startsWith('OK') ? ('Isi Daya Cepat ' + (state.qc.on ? state.qc.watt + 'W aktif' : 'kembali standar')) : ('Isi Daya Cepat: ' + res));
+        showToast(res.startsWith('OK') ? ('Isi Daya Cepat ' + (state.qc.on ? state.qc.watt + 'W Max aktif' : 'kembali 12W standar')) : ('Isi Daya Cepat: ' + res));
       };
 
       const origOpenQcModal = window.openQcModal;
@@ -2587,7 +2529,7 @@
         const body = document.getElementById('modalBody');
         const saveBtn = body && body.querySelector('.btn-primary');
         if (saveBtn) {
-          saveBtn.setAttribute('onclick', "const r=window.MockingjayBridge.applyFastCharge(JSON.stringify(state.qc)); closeModal(); showToast(r.startsWith('OK') ? 'Pengaturan daya diterapkan' : ('Gagal: '+r));");
+          saveBtn.setAttribute('onclick', "const r=window.MockingjayBridge.applyFastCharge(JSON.stringify(state.qc)); closeModal(); syncHome(); showToast(r.startsWith('OK') ? 'Pengaturan SM7125 qpnp-smb5 diterapkan' : ('Gagal: '+r));");
         }
       };
 
@@ -2602,6 +2544,18 @@
           const parsed = JSON.parse(Bridge.getModulesJson());
           if (Array.isArray(parsed)) state.modules = parsed;
         } catch (e) {}
+        try {
+          meta.nomount = JSON.parse(Bridge.getNoMountStatusJson());
+        } catch (e) {}
+        try {
+          meta.zygisk = JSON.parse(Bridge.getZygiskStatusJson());
+        } catch (e) {}
+      }
+      function loadRealNetwork() {
+        try {
+          const np = JSON.parse(Bridge.getNetworkPrivacyJson());
+          Object.assign(state.net, np);
+        } catch (e) {}
       }
 
       const origSwitchTab = window.switchTab;
@@ -2610,6 +2564,7 @@
         else if (id === 'modules') loadRealModules();
         else if (id === 'privacy') {
           try { meta.bootSec = JSON.parse(Bridge.verifyBootSecurityJson()); } catch (err) {}
+          loadRealNetwork();
         }
         origSwitchTab(id, e);
       };
@@ -2645,12 +2600,147 @@
         }
       };
 
+      /* --- Engine Controls: Zygisk + NoMount v20 + Module Manager --- */
+      window.toggleZygiskEngine = function () {
+        if (!meta.zygisk.installed) return;
+        const next = !meta.zygisk.enabled;
+        const ok = Bridge.setZygiskEnabled(next);
+        if (ok) {
+          meta.zygisk.enabled = next;
+          renderModules();
+          showToast(meta.zygisk.provider + (next ? ' diaktifkan (reboot untuk menerapkan)' : ' dinonaktifkan (reboot untuk menerapkan)'));
+        } else {
+          showToast('Gagal mengubah status Zygisk');
+        }
+      };
+
+      window.toggleNoMountEngine = function () {
+        const next = !meta.nomount.autoSync;
+        showToast(next ? 'Menyinkronkan modul ke NoMount v20...' : 'Membersihkan aturan NoMount...');
+        try {
+          meta.nomount = JSON.parse(Bridge.setNoMountSync(next));
+        } catch (e) {}
+        renderModules();
+        showToast(next ? ('NoMount aktif: ' + meta.nomount.rules + ' aturan, ' + meta.nomount.uids + ' UID disembunyikan') : 'Aturan NoMount dibersihkan');
+      };
+
+      window.clearNoMountNow = function () {
+        try { meta.nomount = JSON.parse(Bridge.clearNoMountRules()); } catch (e) {}
+        renderModules();
+        showToast('Seluruh aturan NoMount dibersihkan');
+      };
+
+      window.showNoMountRulesModal = function () {
+        const txt = Bridge.getNoMountRulesText();
+        openModal(`
+          <div class="spec-lbl">NoMount VFS v${escHtml(meta.nomount.version || '20')}</div>
+          <div class="c-title" style="font-size:15px;">Daftar Aturan Aktif</div>
+          <div class="mono" style="padding:12px; border-radius:12px; background:var(--surface-2); border:1px solid var(--border); font-size:10.5px; line-height:1.5; max-height:260px; overflow-y:auto; white-space:pre-wrap;">${escHtml(txt)}</div>
+          <button class="btn-primary" onclick="closeModal()">Tutup</button>
+        `);
+      };
+
+      window.renderModules = function () {
+        const isHub = state.modTab === 'hub';
+        const z = meta.zygisk;
+        const nm = meta.nomount;
+        const engineCards = `
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
+            <div class="card-3d card-pad" data-tilt="1" style="display:flex; flex-direction:column; gap:6px;">
+              <div class="row-between">
+                <div style="min-width:0;"><div class="c-title" style="font-size:12px;">Zygisk Engine</div><div class="c-sub">${escHtml(z.installed ? (z.provider + ' ' + z.version) : 'Belum Terpasang')}</div></div>
+                ${z.installed ? swSmHtml(z.enabled, 'toggleZygiskEngine()') : ''}
+              </div>
+              <div style="font-size:10px; color:var(--muted);">${z.installed ? (z.running ? 'Daemon aktif ✓' : 'Siap (butuh reboot)') : 'Pilih 1-klik di bawah:'}</div>
+              ${!z.installed ? `<div style="display:flex; gap:4px; flex-wrap:wrap; position:relative; z-index:2;"><button class="pill-tag" onclick="installHub('zn')">+ Zygisk Next</button><button class="pill-tag" onclick="installHub('rz')">+ ReZygisk</button></div>` : ''}
+            </div>
+            <div class="card-3d card-pad" data-tilt="1" style="display:flex; flex-direction:column; gap:6px;">
+              <div class="row-between">
+                <div style="min-width:0;"><div class="c-title" style="font-size:12px;">NoMount VFS</div><div class="c-sub">${nm.active ? ('v' + escHtml(nm.version) + ' • ' + nm.rules + ' rule') : 'Standby / Non-KSU'}</div></div>
+                ${nm.active ? swSmHtml(nm.autoSync, 'toggleNoMountEngine()') : ''}
+              </div>
+              <div style="font-size:10px; color:var(--muted);">${nm.active ? (nm.uids + ' UID disembunyikan') : 'CONFIG_NOMOUNT=y di kernel'}</div>
+              ${nm.active ? `<div style="display:flex; gap:4px; flex-wrap:wrap; position:relative; z-index:2;"><button class="pill-tag" onclick="showNoMountRulesModal()">Aturan</button><button class="pill-tag" onclick="clearNoMountNow()">Bersihkan</button></div>` : ''}
+            </div>
+          </div>`;
+
+        let content = '';
+        if (!isHub) {
+          content = `<div style="display:flex; flex-direction:column; gap:10px;">
+            <div class="card-3d card-pad row-between" data-tilt="1">
+              <div><div class="c-title" style="font-size:12.5px;">Modul Terpasang</div><div class="c-sub">${state.modules.length} modul di /data/adb/modules</div></div>
+              <button class="btn-primary" style="width:auto; padding:7px 12px; font-size:11px;" onclick="simInstallMod()">+ Pasang ZIP</button>
+            </div>
+            ${state.modules.length === 0 ? `<div class="card-3d card-pad" style="font-size:11.5px; color:var(--muted);">Belum ada modul terpasang. Buka tab Unduh untuk memasang Zygisk Next, ReZygisk, NoMount, SUSFS4KSU, Play Integrity Fork, Tricky Store, bindhosts, dll.</div>` : ''}
+            ${state.modules.map(m => `
+              <div class="card-3d card-pad" data-tilt="1" style="display:flex; flex-direction:column; gap:8px;">
+                <div class="row-between">
+                  <div style="min-width:0;"><div class="c-title">${escHtml(m.name)}</div><div class="c-sub">${escHtml(m.ver)} • ${escHtml(m.id)}</div></div>
+                  ${swSmHtml(m.on, `toggleMod('${escHtml(m.id)}')`)}
+                </div>
+                <div style="font-size:11px; color:var(--muted); position:relative; z-index:2;">${escHtml(m.desc)}</div>
+                <div style="display:flex; gap:6px; position:relative; z-index:2;">
+                  <button class="pill-tag" onclick="openActionModal('${escHtml(m.name).replace(/'/g, '')}')">Jalankan</button>
+                  <button class="pill-tag" onclick="removeMod('${escHtml(m.id)}')">Hapus</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>`;
+        } else {
+          const q = state.hubSearch.toLowerCase();
+          const list = state.hub.filter(x => {
+            const mc = state.hubCat === 'Semua' || x.cat === state.hubCat;
+            const ms = !q || x.name.toLowerCase().includes(q) || x.desc.toLowerCase().includes(q) || (x.repo || '').toLowerCase().includes(q);
+            return mc && ms;
+          });
+          content = `<div style="display:flex; flex-direction:column; gap:10px;">
+            <input class="input-box" value="${escHtml(state.hubSearch)}" oninput="state.hubSearch=this.value; renderModules();" placeholder="Cari modul (Zygisk, NoMount, Tricky, Hosts)..." />
+            <div style="display:flex; gap:6px;">
+              <input class="input-box" value="${escHtml(state.linkUrl)}" oninput="state.linkUrl=this.value" placeholder="Impor tautan HTTPS .zip modul..." />
+              <button class="btn-primary" style="width:auto; flex-shrink:0;" onclick="importLink()">Impor</button>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              ${['Semua', 'Zygisk', 'NoMount', 'Privasi', 'AdBlock'].map(f => `<button class="pill-tag ${state.hubCat === f ? 'active' : ''}" onclick="state.hubCat='${f}'; renderModules();">${f}</button>`).join('')}
+            </div>
+            ${list.map(x => {
+              const installed = state.modules.some(m => m.id === x.moduleId);
+              const btnTxt = x.st === 'dl' ? escHtml(x.msg || ('Mengunduh ' + x.pct + '%...')) : installed ? 'Terpasang ✓ (Pasang Ulang / Update)' : (x.st === 'done' ? 'Terpasang ✓ (Reboot)' : 'Unduh & Pasang');
+              return `
+              <div class="card-3d card-pad" data-tilt="1" style="display:flex; flex-direction:column; gap:8px;">
+                <div class="row-between">
+                  <div style="min-width:0;"><div class="c-title">${escHtml(x.name)}</div><div class="c-sub">${escHtml(x.ver)} • ${escHtml(x.cat)} • ${escHtml(x.repo)}</div></div>
+                  <button class="pill-tag" onclick="openDetailModal('${x.id}')">Detail</button>
+                </div>
+                <div style="font-size:11px; color:var(--muted); position:relative; z-index:2;">${escHtml(x.desc)}</div>
+                <button class="btn-primary" style="position:relative; z-index:2;" ${x.st === 'dl' ? 'disabled' : ''} onclick="installHub('${x.id}')">${btnTxt}</button>
+              </div>`;
+            }).join('')}
+          </div>`;
+        }
+        document.getElementById('view-modules').innerHTML = `
+          <div class="seg-bar" style="grid-template-columns:1fr 1fr;">
+            <button class="seg-btn ${!isHub ? 'active' : ''}" onclick="state.modTab='installed'; renderModules();">Terpasang</button>
+            <button class="seg-btn ${isHub ? 'active' : ''}" onclick="state.modTab='hub'; renderModules();">Unduh</button>
+          </div>${engineCards}${content}`;
+      };
+
       window.toggleMod = function (id) {
         const m = state.modules.find(x => x.id === id); if (!m) return;
         const next = !m.on;
         const ok = Bridge.toggleModule(m.id, next);
         if (ok) { m.on = next; renderModules(); showToast(m.name + (m.on ? ' diaktifkan' : ' dinonaktifkan')); }
         else showToast('Gagal mengubah status modul');
+      };
+
+      window.removeMod = function (id) {
+        const ok = Bridge.uninstallModule(id);
+        if (ok) {
+          showToast('Modul ditandai untuk dihapus saat reboot');
+          loadRealModules();
+          renderModules();
+        } else {
+          showToast('Gagal menghapus modul');
+        }
       };
 
       window.simInstallMod = function () {
@@ -2666,12 +2756,41 @@
         Bridge.installModuleFromUrl(url);
       };
 
+      window.installHub = function (id) {
+        const x = state.hub.find(i => i.id === id);
+        if (!x || x.st === 'dl') return;
+        x.st = 'dl';
+        x.pct = 5;
+        x.msg = 'Menghubungi GitHub...';
+        renderModules();
+        Bridge.installCatalogModule(x.id, x.repo, x.fallbackUrl, x.name);
+      };
+
+      window.onHubProgress = function (hubId, pct, label) {
+        const x = state.hub.find(i => i.id === hubId);
+        if (!x) return;
+        x.st = 'dl';
+        x.pct = pct;
+        x.msg = label + ' (' + pct + '%)';
+        if (state.tab === 'modules') renderModules();
+      };
+
+      window.onHubFinished = function (hubId, title, msg, ok) {
+        const x = state.hub.find(i => i.id === hubId);
+        if (x) {
+          x.st = ok ? 'done' : 'idle';
+          x.pct = ok ? 100 : 0;
+          x.msg = '';
+        }
+        window.onNativeModuleLog(title, msg, ok);
+      };
+
       window.onNativeModuleLog = function (title, logText, ok) {
-        const safe = String(logText || '').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br/>');
+        const safe = escHtml(logText).replace(/\n/g, '<br/>');
         state.minConsoleName = title;
         openModal(`
           <div class="row-between">
-            <div><div class="spec-lbl">${ok ? 'Berhasil' : 'Peringatan'}</div><div class="c-title" style="font-size:15px; margin-top:2px;">${title}</div></div>
+            <div><div class="spec-lbl">${ok ? 'Berhasil' : 'Peringatan'}</div><div class="c-title" style="font-size:15px; margin-top:2px;">${escHtml(title)}</div></div>
             <button class="pill-tag" onclick="minimizeConsole()">Kecilkan</button>
           </div>
           <div class="mono" style="padding:12px; border-radius:12px; background:var(--surface-2); border:1px solid var(--border); font-size:10.5px; line-height:1.5; max-height:260px; overflow-y:auto;">
@@ -2688,10 +2807,10 @@
         state.minConsoleName = name;
         closeConsolePill();
         const out = mod ? Bridge.runModuleAction(mod.id) : 'Tidak ada skrip aksi untuk item ini.';
-        const safe = String(out).replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br/>');
+        const safe = escHtml(out).replace(/\n/g, '<br/>');
         openModal(`
           <div class="row-between">
-            <div><div class="spec-lbl">Output Modul</div><div class="c-title" style="font-size:15px; margin-top:2px;">${name}</div></div>
+            <div><div class="spec-lbl">Output Modul</div><div class="c-title" style="font-size:15px; margin-top:2px;">${escHtml(name)}</div></div>
             <button class="pill-tag" onclick="minimizeConsole()">Kecilkan</button>
           </div>
           <div class="mono" style="padding:12px; border-radius:12px; background:var(--surface-2); border:1px solid var(--border); font-size:10.5px; line-height:1.5; max-height:260px; overflow-y:auto;">
@@ -2701,11 +2820,22 @@
         `);
       };
 
+      /* --- Privacy: SUSFS v2.4.0, resetprop Disguise, Systemless Hosts/AdAway, DoT DNS, & VPN Stealth --- */
       window.applySusfsOpt = function (k, label) {
         state.hide[k] = !state.hide[k];
         renderPrivacy();
         const res = Bridge.setSusfsOption(k, state.hide[k]);
         showToast(res.startsWith('OK') ? (label + ' ' + (state.hide[k] ? 'diaktifkan' : 'dimatikan')) : (label + ': ' + res));
+      };
+
+      window.showSusfsFeaturesModal = function () {
+        const txt = Bridge.getSusfsFeaturesText();
+        openModal(`
+          <div class="spec-lbl">SUSFS ${escHtml(meta.susfsVersion)}</div>
+          <div class="c-title" style="font-size:15px;">Fitur Kernel Aktif</div>
+          <div class="mono" style="padding:12px; border-radius:12px; background:var(--surface-2); border:1px solid var(--border); font-size:10.5px; line-height:1.5; max-height:260px; overflow-y:auto; white-space:pre-wrap;">${escHtml(txt)}</div>
+          <button class="btn-primary" onclick="closeModal()">Tutup</button>
+        `);
       };
 
       window.checkBootSecNow = function () {
@@ -2716,15 +2846,77 @@
         } catch (e) { showToast('Gagal memeriksa keamanan'); }
       };
 
-      window.applyNetDns = function (k, label) {
-        state.net[k] = !state.net[k];
-        if (k === 'blockAds') {
-          Bridge.applyPrivateDns(state.net.blockAds, state.net.blockAds ? 'dns.adguard-dns.com' : '');
-        } else if (k === 'privateRoute') {
-          Bridge.applyPrivateDns(state.net.privateRoute, state.net.privateRoute ? 'one.one.one.one' : '');
+      window.applyDisguisePreset = function (preset) {
+        state.disguise.model = preset;
+        const res = Bridge.applyDeviceDisguise(preset);
+        if (res.startsWith('OK:')) {
+          state.disguise.liveModel = res.slice(3);
+          showToast('ro.product.model disetel: ' + state.disguise.liveModel);
+        } else {
+          showToast('Gagal resetprop: ' + res);
         }
         renderPrivacy();
-        showToast(label + ' ' + (state.net[k] ? 'diaktifkan' : 'dimatikan'));
+      };
+
+      window.toggleSelinuxStealth = function () {
+        const next = !state.disguise.selinuxStealth;
+        const ok = Bridge.setSelinuxStealth(next);
+        state.disguise.selinuxStealth = ok ? next : state.disguise.selinuxStealth;
+        renderPrivacy();
+        showToast(ok ? ('Sembunyikan SELinux & AVC ' + (next ? 'aktif' : 'nonaktif')) : 'Gagal mengubah status SELinux stealth');
+      };
+
+      window.runNukeExt4 = function () {
+        const out = Bridge.nukeExt4Sysfs();
+        openModal(`
+          <div class="spec-lbl">Pembersih Mount Kernel</div>
+          <div class="c-title" style="font-size:15px;">Nuke Ext4 Sysfs</div>
+          <div class="mono" style="padding:12px; border-radius:12px; background:var(--surface-2); border:1px solid var(--border); font-size:10.5px; line-height:1.5; max-height:220px; overflow-y:auto; white-space:pre-wrap;">${escHtml(out)}</div>
+          <button class="btn-primary" onclick="closeModal()">Tutup</button>
+        `);
+      };
+
+      window.toggleHostsNow = function () {
+        if (meta.hostsBusy) return;
+        const next = !state.net.hostsEnabled;
+        meta.hostsBusy = true;
+        renderPrivacy();
+        showToast(next ? 'Mengunduh daftar hosts StevenBlack...' : 'Mematikan systemless hosts...');
+        Bridge.toggleSystemlessHosts(next);
+      };
+
+      window.onHostsResult = function (ok, count, msg) {
+        meta.hostsBusy = false;
+        loadRealNetwork();
+        if (ok && count > 0) state.net.hostsCount = count;
+        if (state.tab === 'privacy') renderPrivacy();
+        showToast(msg);
+      };
+
+      window.setDnsPreset = function (host, label) {
+        const enabled = host.length > 0;
+        const res = Bridge.applyPrivateDns(enabled, host);
+        if (res.startsWith('OK')) {
+          state.net.dnsMode = enabled ? 'hostname' : 'opportunistic';
+          state.net.dnsHost = host;
+          showToast('DNS Pribadi: ' + label);
+        } else {
+          showToast('Gagal mengatur DNS: ' + res);
+        }
+        renderPrivacy();
+      };
+
+      window.toggleVpnStealthNow = function () {
+        const next = !state.net.vpnStealth;
+        const res = Bridge.setVpnStealth(next);
+        state.net.vpnStealth = next;
+        renderPrivacy();
+        showToast(res.startsWith('OK') ? ('Stealth interface VPN ' + (next ? 'aktif' : 'nonaktif')) : ('VPN Stealth: ' + res));
+      };
+
+      window.launchAdAway = function () {
+        const r = Bridge.openOrDownloadAdAway();
+        showToast(r === 'LAUNCHED' ? 'Membuka AdAway...' : 'Membuka rilis resmi AdAway di browser...');
       };
 
       window.renderPrivacy = function () {
@@ -2732,16 +2924,19 @@
         let content = '';
         if (t === 'hide') {
           const rows = [
-            ['rootTrace', 'Sembunyikan Jejak Root'],
-            ['sysFolder', 'Sembunyikan Folder Sistem'],
-            ['appList', 'Lindungi Daftar Aplikasi'],
+            ['rootTrace', 'Sembunyikan Jejak Root (mount + AVC)'],
+            ['sysFolder', 'Sembunyikan Folder Root (/data/adb, su)'],
+            ['appList', 'Lindungi Daftar Aplikasi (UID Filter)'],
             ['spoofUname515', 'Spoof Kernel 5.15.xxx (App-Only)']
           ];
           content = `
             <div class="card-3d card-pad" data-tilt="1" style="display:flex; flex-direction:column; gap:10px;">
               <div class="row-between">
-                <div class="c-title">SUSFS ${meta.susfsVersion}</div>
-                <button class="pill-tag" onclick="window.MockingjayBridge.setSusfsOption('sysFolder', true); showToast('Pindai & sembunyikan jalur root selesai');">Pindai Otomatis</button>
+                <div class="c-title">SUSFS ${escHtml(meta.susfsVersion)}</div>
+                <div style="display:flex; gap:5px;">
+                  <button class="pill-tag" onclick="showSusfsFeaturesModal()">Fitur Kernel Aktif</button>
+                  <button class="pill-tag" onclick="window.MockingjayBridge.setSusfsOption('sysFolder', true); showToast('Pindai & sembunyikan jalur root selesai');">Pindai</button>
+                </div>
               </div>
               ${rows.map(([k, l]) =>
                 `<div class="row-between"><span style="font-size:12px;">${l}</span>${swSmHtml(!!state.hide[k], `applySusfsOpt('${k}','${l}');`)}</div>`
@@ -2750,6 +2945,7 @@
             </div>`;
         } else if (t === 'disguise') {
           const bs = meta.bootSec || {};
+          const presets = ['Asli (miatoll)', 'Pixel 9 Pro', 'Galaxy S25', 'Xiaomi 15'];
           content = `
             <div class="card-3d card-pad" data-tilt="1" style="display:flex; flex-direction:column; gap:10px;">
               <div class="row-between">
@@ -2762,22 +2958,50 @@
                 <div class="pill-tag ${bs.vbmetaLocked ? 'active' : ''}">VBMeta ${bs.vbmetaLocked ? '✓' : '✕'}</div>
               </div>
               <div style="position:relative; z-index:2;">
-                <div class="spec-lbl" style="margin-bottom:6px;">Samaran Identitas Perangkat</div>
-                <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px;">
-                  ${['Pixel 9 Pro', 'Galaxy S25', 'Xiaomi 15'].map(m => `<button class="pill-tag ${state.disguise.model === m ? 'active' : ''}" onclick="state.disguise.model='${m}'; renderPrivacy(); showToast('Preset identitas: ${m}');">${m}</button>`).join('')}
+                <div class="spec-lbl" style="margin-bottom:6px;">Samaran Model (resetprop) • Aktif: ${escHtml(state.disguise.liveModel || '-')}</div>
+                <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:6px;">
+                  ${presets.map(m => `<button class="pill-tag ${state.disguise.model === m ? 'active' : ''}" onclick="applyDisguisePreset('${m}')">${m}</button>`).join('')}
                 </div>
               </div>
-              ${[['syncTz','Samakan Zona Waktu'],['softLoc','Lokasi Samaran Halus']].map(([k, l]) =>
-                `<div class="row-between"><span style="font-size:12px;">${l}</span>${swSmHtml(state.disguise[k], `state.disguise.${k}=!state.disguise.${k}; renderPrivacy(); showToast('${l} diperbarui');`)}</div>`
-              ).join('')}
+              <div class="row-between"><span style="font-size:12px;">Sembunyikan SELinux &amp; Log AVC</span>${swSmHtml(!!state.disguise.selinuxStealth, 'toggleSelinuxStealth()')}</div>
+              <button class="btn-ghost" style="position:relative; z-index:2;" onclick="runNukeExt4()">Bersihkan Jejak Mount Ext4</button>
             </div>`;
         } else {
+          const n = state.net;
+          const activeDns = (n.dnsMode === 'hostname' && n.dnsHost) ? n.dnsHost : 'Otomatis (Default)';
+          const vpnLabel = (n.vpnActive && n.vpnIfaces && n.vpnIfaces.length) ? ('Aktif: ' + n.vpnIfaces.join(', ')) : 'Tidak ada VPN aktif';
+          const dnsPresets = [
+            ['dns.adguard-dns.com', 'AdGuard AdBlock'],
+            ['one.one.one.one', 'Cloudflare 1.1.1.1'],
+            ['dns.quad9.net', 'Quad9'],
+            ['dns.mullvad.net', 'Mullvad'],
+            ['', 'Otomatis / Mati']
+          ];
           content = `
-            <div class="card-3d card-pad" data-tilt="1" style="display:flex; flex-direction:column; gap:10px;">
-              ${[['privateRoute','DNS Pribadi Cloudflare'],['blockAds','Blokir Iklan Sistem (AdGuard DNS)']].map(([k, l]) =>
-                `<div class="row-between"><span style="font-size:12px;">${l}</span>${swSmHtml(state.net[k], `applyNetDns('${k}','${l}');`)}</div>`
-              ).join('')}
-              <div style="font-size:10.5px; color:var(--muted);">Pengaturan DNS Pribadi diterapkan langsung ke pengaturan global Android via root.</div>
+            <div style="display:flex; flex-direction:column; gap:10px;">
+              <div class="card-3d card-pad" data-tilt="1" style="display:flex; flex-direction:column; gap:9px;">
+                <div class="row-between">
+                  <div><div class="c-title">AdAway &amp; Systemless Hosts</div><div class="c-sub">${meta.hostsBusy ? 'Mengunduh daftar hosts...' : (n.hostsEnabled ? (n.hostsCount + ' domain diblokir (NoMount)') : (n.bindhostsActive ? 'Dikelola modul bindhosts' : 'Nonaktif'))}</div></div>
+                  ${swSmHtml(!!n.hostsEnabled, 'toggleHostsNow()')}
+                </div>
+                <button class="btn-ghost" style="position:relative; z-index:2;" onclick="launchAdAway()">${n.adawayInstalled ? 'Buka Aplikasi AdAway' : 'Unduh AdAway APK (GitHub Resmi)'}</button>
+              </div>
+              <div class="card-3d card-pad" data-tilt="1" style="display:flex; flex-direction:column; gap:8px;">
+                <div><div class="c-title">DNS Pribadi (DoT)</div><div class="c-sub">Aktif: ${escHtml(activeDns)}</div></div>
+                <div style="display:flex; gap:6px; flex-wrap:wrap; position:relative; z-index:2;">
+                  ${dnsPresets.map(([h, lbl]) => {
+                    const isAct = (!h && n.dnsMode !== 'hostname') || (h && n.dnsMode === 'hostname' && n.dnsHost === h);
+                    return `<button class="pill-tag ${isAct ? 'active' : ''}" onclick="setDnsPreset('${h}','${lbl}')">${lbl}</button>`;
+                  }).join('')}
+                </div>
+              </div>
+              <div class="card-3d card-pad" data-tilt="1" style="display:flex; flex-direction:column; gap:8px;">
+                <div class="row-between">
+                  <div><div class="c-title">Stealth Interface VPN</div><div class="c-sub">${escHtml(vpnLabel)}</div></div>
+                  ${swSmHtml(!!n.vpnStealth, 'toggleVpnStealthNow()')}
+                </div>
+                <div style="font-size:10px; color:var(--muted); line-height:1.4;">Menyembunyikan node /sys/class/net/tun0, wg0, ppp0, dan utun0 via SUSFS add_sus_path agar deteksi VPN oleh aplikasi lebih sulit.</div>
+              </div>
             </div>`;
         }
         document.getElementById('view-privacy').innerHTML = `
@@ -2830,17 +3054,23 @@
           state.ksu = !!init.suEnabled;
           state.susfs = !!init.susfsActive;
           state.hide.spoofUname515 = !!init.spoofUname515;
+          state.disguise.selinuxStealth = !!init.selinuxStealth;
+          state.disguise.model = init.disguisePreset || 'Asli (miatoll)';
+          state.disguise.liveModel = init.deviceModel || 'miatoll';
           state.qc.on = init.qcOn !== false;
-          state.qc.watt = init.qcWatt || 33;
+          state.qc.watt = Math.min(33, init.qcWatt || 33);
           state.qc.limit = init.qcLimit || 85;
           state.qc.thermal = init.qcThermal !== false;
           state.qc.direct = !!init.qcDirect;
           state.qc.resetReboot = init.qcResetReboot !== false;
           state.qc.temp = init.batteryTempC || 36;
+          state.qc.pct = init.batteryPct || 0;
+          state.qc.fccMa = init.fccMa || 0;
+          state.qc.charging = !!init.isCharging;
           state.sys.perf = init.perfProfile || 'Seimbang';
           state.sys.cloakApp = !!init.cloakApp;
           state.sys.bootProtect = init.bootProtect !== false;
-          state.net.blockAds = !!init.privateDnsEnabled;
+          state.net.vpnStealth = !!init.vpnStealth;
 
           document.documentElement.setAttribute('data-theme', state.theme);
           document.documentElement.setAttribute('data-mode', state.mode);
@@ -2858,6 +3088,9 @@
             try {
               const tel = JSON.parse(Bridge.getTelemetryJson());
               if (typeof tel.batteryTempC === 'number') state.qc.temp = tel.batteryTempC;
+              if (typeof tel.batteryPct === 'number') state.qc.pct = tel.batteryPct;
+              if (typeof tel.fccMa === 'number') state.qc.fccMa = tel.fccMa;
+              if (typeof tel.isCharging === 'boolean') state.qc.charging = tel.isCharging;
               syncHome();
             } catch (e) {}
           }

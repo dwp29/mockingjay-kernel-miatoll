@@ -228,5 +228,92 @@ class TestReleaseArtifacts(unittest.TestCase):
                     self.assertEqual(mode, 0o755, f"{zpath.name}:{exe} mode={oct(mode)}")
 
 
+class TestNoMountAndSusfsHelper(unittest.TestCase):
+    def test_libmjsusfs_nomount_and_open_redirect(self) -> None:
+        apk_path = RELEASE / "SYNTHETICA-ReV-1.0-Mockingjay-Manager.apk"
+        if not apk_path.is_file():
+            self.skipTest("Manager APK missing")
+        with zipfile.ZipFile(apk_path) as z:
+            data = z.read("lib/arm64-v8a/libmjsusfs.so")
+        # 1. Verify bundled binary is valid AArch64 ELF (e_machine = 183 / EM_AARCH64)
+        self.assertEqual(data[:4], b"\x7fELF")
+        self.assertEqual(struct.unpack_from("<H", data, 18)[0], 183)
+        for tok in (
+            b"nm_inject",
+            b"nm_whiteout",
+            b"nm_del",
+            b"nm_block_uid",
+            b"nm_unblock_uid",
+            b"nm_status",
+            b"nm_list",
+            b"nm_clear",
+            b"open_redirect",
+            b"priority_filter",
+            b"nomount",
+        ):
+            self.assertIn(tok, data, f"Missing symbol/cmd {tok!r} in bundled libmjsusfs.so")
+
+        # 2. Host-compile mjsusfs.c to verify _Static_assert(sizeof(nm_payload)==4096) & runtime nm_status JSON
+        src = REPO / "manager/app/src/main/cpp/mjsusfs.c"
+        with tempfile.TemporaryDirectory() as td:
+            bin_path = Path(td) / "mjsusfs_host"
+            subprocess.run(
+                ["gcc", "-std=c11", "-O2", "-Wall", "-Wextra", str(src), "-o", str(bin_path)],
+                check=True,
+            )
+            usage = subprocess.run([str(bin_path)], capture_output=True, text=True)
+            for tok in ("nm_inject", "nm_block_uid", "open_redirect", "priority_filter"):
+                self.assertIn(tok, usage.stderr)
+            st = subprocess.run([str(bin_path), "nm_status"], capture_output=True, text=True, check=True)
+            parsed = json.loads(st.stdout.strip())
+            self.assertIn("active", parsed)
+            self.assertIn("rules", parsed)
+            self.assertIn("uids", parsed)
+
+
+class TestManagerZeroGimmicks(unittest.TestCase):
+    def test_no_fake_mocks_and_real_catalog_present(self) -> None:
+        apk_path = RELEASE / "SYNTHETICA-ReV-1.0-Mockingjay-Manager.apk"
+        if not apk_path.is_file():
+            self.skipTest("Manager APK not built yet")
+        with zipfile.ZipFile(apk_path) as z:
+            html = z.read("assets/www/index.html").decode("utf-8")
+
+        for fake in (
+            "Perisai Privasi Otomatis",
+            "Jalur Cepat Nusantara",
+            "'Singapura'",
+            "'Belanda'",
+            "[18, 33, 45, 67]",
+            "Lokasi Samaran Halus",
+        ):
+            self.assertNotIn(fake, html, f"Found leftover fake mockup string: {fake}")
+
+        for repo in (
+            "Dr-TSNG/ZygiskNext",
+            "PerformanC/ReZygisk",
+            "maxsteeel/nomount",
+            "sidex15/susfs4ksu-module",
+            "osm0sis/PlayIntegrityFork",
+            "5ec1cff/TrickyStore",
+            "KOWX712/Tricky-Addon-Update-Target-List",
+            "bindhosts/bindhosts",
+            "symbuzzer/systemless-hosts-KernelSU-module",
+            "JingMatrix/Vector",
+            "snake-4/Zygisk-Assistant",
+            "j-hc/zygisk-detach",
+        ):
+            self.assertIn(repo, html, f"Missing verified module repo: {repo}")
+
+        for bridge_fn in (
+            "installCatalogModule",
+            "getNoMountStatusJson",
+            "getZygiskStatusJson",
+            "toggleSystemlessHosts",
+            "applyDeviceDisguise",
+        ):
+            self.assertIn(bridge_fn, html, f"Missing real bridge call: {bridge_fn}")
+
+
 if __name__ == "__main__":
     unittest.main()
