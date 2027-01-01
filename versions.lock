@@ -1,4 +1,4 @@
-# Mockingjay Kernel v1.2 — Pinned Upstream Sources & Toolchain
+# Mockingjay Kernel v1.3 — Pinned Upstream Sources & Toolchain
 
 [kernel_base]
 repository = https://github.com/Saamitk/kernel_xiaomi_sm6250-switchoff
@@ -12,6 +12,8 @@ repository = https://github.com/dwp29/Syntenthica
 branch = arena/96cbd65a-synthentica
 synthetica_3_2_symvers_sha256 = 1ce7153529b53f3f4bf361ea2e061ec575e712cd47cc5a0f10a854cf91d19ac3
 synthetica_3_2_module_layout = 0xed5659d1
+coloros17_port_reference_repo = https://github.com/bagaasadit/Flow-Kernel
+coloros17_port_reference_commit = c923678df6
 
 [toolchain]
 name = Neutron Clang 06092026 (LLVM 24.0.0git)

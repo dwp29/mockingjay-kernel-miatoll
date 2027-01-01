@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Comprehensive offline verification suite for Mockingjay Kernel v1.2 & SYNTHETICA ReV Manager v1.2."""
+"""Comprehensive offline verification suite for Mockingjay Kernel v1.3 & SYNTHETICA ReV Manager v1.2."""
 from __future__ import annotations
 
 import hashlib
@@ -231,10 +231,10 @@ class TestFixAvbArmQemu(unittest.TestCase):
 
 class TestReleaseArtifacts(unittest.TestCase):
     def test_anykernel_zips_and_coloros17_port_support(self) -> None:
-        ksu_zip = RELEASE / "Mockingjay-1.2-KSU-miatoll-A10-A17.zip"
-        nonksu_zip = RELEASE / "Mockingjay-1.2-NonKSU-miatoll-A10-A17.zip"
-        if not ksu_zip.is_file() or not nonksu_zip.is_file():
-            self.skipTest("AnyKernel3 v1.2 zips not packaged yet")
+        ksu_zip = RELEASE / "Mockingjay-1.3-KSU-miatoll-A10-A17.zip"
+        nonksu_zip = RELEASE / "Mockingjay-1.3-NonKSU-miatoll-A10-A17.zip"
+        self.assertTrue(ksu_zip.is_file(), f"Missing {ksu_zip}")
+        self.assertTrue(nonksu_zip.is_file(), f"Missing {nonksu_zip}")
 
         for zpath, expect_ksu in ((ksu_zip, True), (nonksu_zip, False)):
             with zipfile.ZipFile(zpath) as z:
@@ -247,7 +247,11 @@ class TestReleaseArtifacts(unittest.TestCase):
                 ak = z.read("anykernel.sh").decode("utf-8")
                 self.assertIn("BLOCK=/dev/block/bootdevice/by-name/boot;", ak)
                 self.assertIn("IS_SLOT_DEVICE=0;", ak)
-                self.assertIn('MJ_VERSION="1.2"', ak)
+                self.assertIn('MJ_VERSION="1.3"', ak)
+                self.assertIn("split_boot;", ak)
+                self.assertIn("flash_boot;", ak)
+                self.assertNotIn("dump_boot;", ak)
+                self.assertNotIn("write_boot;", ak)
                 self.assertIn('patch_cmdline "mockingjay.bpf_515" "mockingjay.bpf_515=1"', ak)
                 self.assertIn("PJD110", ak)
                 self.assertIn("OP5929", ak)
@@ -257,11 +261,14 @@ class TestReleaseArtifacts(unittest.TestCase):
                 self.assertIn("$hwname $boardname", ub)
                 core = z.read("tools/ak3-core.sh").decode("utf-8")
                 self.assertIn("d33c01c2fd84faff24c8b80b60ed32df735fc966cff2472b1d30403c3e6fec1f", core)
+                self.assertIn('[ "$ramdisk" != "$SPLITIMG/ramdisk.cpio" ]', core)
                 info = json.loads(z.read("BUILD-INFO.txt").decode("utf-8"))
-                self.assertEqual(info["version"], "1.2")
+                self.assertEqual(info["version"], "1.3")
                 if expect_ksu:
                     self.assertIn("00-mockingjay-bootlocked.sh", ak)
-                    self.assertIn("Pre-installing embedded ReZygisk v1.0.0", ak)
+                    self.assertIn(".mj_boot_ok", ak)
+                    self.assertIn("Staging embedded ReZygisk v1.0.0 (offline)...", ak)
+                    self.assertIn("touch /data/adb/modules/rezygisk/disable", ak)
                     rz_data = z.read("rezygisk.zip")
                     self.assertEqual(
                         hashlib.sha256(rz_data).hexdigest(),
@@ -271,13 +278,14 @@ class TestReleaseArtifacts(unittest.TestCase):
                     mode = (z.getinfo(exe).external_attr >> 16) & 0o777
                     self.assertEqual(mode, 0o755, f"{zpath.name}:{exe} mode={oct(mode)}")
 
-    def test_v12_configs_signed_modules_and_images(self) -> None:
+    def test_v13_configs_signed_modules_and_images(self) -> None:
         import gzip
         import io
         ksu_dir = RELEASE / "build-ksu"
         nonksu_dir = RELEASE / "build-nonksu"
-        if not (ksu_dir / "Module.symvers").is_file() or not (ksu_dir / "Image.gz").is_file():
-            self.skipTest("Kernel v1.2 build outputs not present yet")
+        self.assertTrue((ksu_dir / "Module.symvers").is_file(), "KSU Module.symvers missing")
+        self.assertTrue((ksu_dir / "Image.gz").is_file(), "KSU Image.gz missing")
+        self.assertTrue((nonksu_dir / "Image.gz").is_file(), "Non-KSU Image.gz missing")
 
         sym_lines = (ksu_dir / "Module.symvers").read_text(encoding="utf-8").splitlines()
         self.assertGreaterEqual(len(sym_lines), 12000)
@@ -299,8 +307,18 @@ class TestReleaseArtifacts(unittest.TestCase):
             "CONFIG_BPF_STREAM_PARSER=y",
             "CONFIG_ZRAM_WRITEBACK=y",
             "CONFIG_IR_SPI=y",
+            "CONFIG_QTI_PDC_SDMMAGPIE=y",
+            "CONFIG_BINARY_PRINTF=y",
+            "CONFIG_PID_NS=y",
+            "CONFIG_USER_NS=y",
+            "# CONFIG_KPROBES is not set",
         ):
-            self.assertIn(req, cfg_text, f"Missing v1.2 config {req}")
+            self.assertIn(req, cfg_text, f"Missing v1.3 config {req}")
+
+        # Verify source-level ColorOS 17 DTB & BPF 5.15 JMP32 fixes in build tree
+        self.assertIn("#define THERMAL_MAX_TRIPS\t16", (TREE / "include/linux/thermal.h").read_text(encoding="utf-8"))
+        self.assertIn("BPF_JMP32", (TREE / "arch/arm64/net/bpf_jit_comp.c").read_text(encoding="utf-8"))
+        self.assertIn("dwc3_msm_extcon_unregister", (TREE / "drivers/usb/dwc3/dwc3-msm.c").read_text(encoding="utf-8"))
 
         ksu_raw = gzip.decompress((ksu_dir / "Image.gz").read_bytes())
         cfg_bytes = (ksu_dir / "generated.config.txt").read_bytes()
@@ -309,19 +327,19 @@ class TestReleaseArtifacts(unittest.TestCase):
         self.assertEqual(gzip.GzipFile(fileobj=io.BytesIO(ksu_raw[a:b])).read(), cfg_bytes)
         self.assertIn(PIN["package_name"].encode("ascii"), ksu_raw)
         self.assertIn(PIN["cert_sha256"].encode("ascii"), ksu_raw)
-        self.assertIn(b"4.14.357-openela-mockingjay-1.2", ksu_raw)
+        self.assertIn(b"4.14.357-openela-mockingjay-1.3", ksu_raw)
+        self.assertIn(b"bpf_timer_init", ksu_raw)
         self.assertIn(b"mockingjay.bpf_515=", ksu_raw)
 
-        if (nonksu_dir / "Image.gz").is_file():
-            nk_raw = gzip.decompress((nonksu_dir / "Image.gz").read_bytes())
-            self.assertNotIn(b"KernelSU", nk_raw)
-            self.assertIn(b"4.14.357-openela-mockingjay-1.2-nonksu", nk_raw)
-            self.assertIn(b"mockingjay.bpf_515=", nk_raw)
+        nk_raw = gzip.decompress((nonksu_dir / "Image.gz").read_bytes())
+        self.assertNotIn(b"KernelSU", nk_raw)
+        self.assertIn(b"4.14.357-openela-mockingjay-1.3-nonksu", nk_raw)
+        self.assertIn(b"bpf_timer_init", nk_raw)
+        self.assertIn(b"mockingjay.bpf_515=", nk_raw)
 
     def test_log_collector_zip(self) -> None:
         cz = RELEASE / "Mockingjay-Boot-Log-Collector.zip"
-        if not cz.is_file():
-            self.skipTest("Log collector zip not built yet")
+        self.assertTrue(cz.is_file(), f"Missing {cz}")
         expected = {
             "META-INF/com/google/android/update-binary": 0o755,
             "collector.sh": 0o755,

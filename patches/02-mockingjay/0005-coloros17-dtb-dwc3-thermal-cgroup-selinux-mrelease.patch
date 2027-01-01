@@ -1,0 +1,468 @@
+--- a/arch/arm64/include/asm/unistd.h
++++ b/arch/arm64/include/asm/unistd.h
+@@ -43,7 +43,7 @@
+ #define __ARM_NR_compat_cacheflush	(__ARM_NR_COMPAT_BASE+2)
+ #define __ARM_NR_compat_set_tls		(__ARM_NR_COMPAT_BASE+5)
+ 
+-#define __NR_compat_syscalls		442
++#define __NR_compat_syscalls		449
+ #endif
+ 
+ #define __ARCH_WANT_SYS_CLONE
+--- a/arch/arm64/include/asm/unistd32.h
++++ b/arch/arm64/include/asm/unistd32.h
+@@ -825,6 +825,8 @@
+ __SYSCALL(__NR_close_range, sys_close_range)
+ #define __NR_epoll_pwait2 441
+ __SYSCALL(__NR_epoll_pwait2, compat_sys_epoll_pwait2)
++#define __NR_process_mrelease 448
++__SYSCALL(__NR_process_mrelease, sys_process_mrelease)
+ 
+ /*
+  * Please add new compat syscalls above this comment and update
+--- a/drivers/extcon/extcon.c
++++ b/drivers/extcon/extcon.c
+@@ -1443,6 +1443,12 @@
+ 		return ERR_PTR(-ENODEV);
+ 	}
+ 
++	if (!of_device_is_available(node)) {
++		dev_dbg(dev, "extcon node %pOF is disabled\n", node);
++		of_node_put(node);
++		return ERR_PTR(-ENODEV);
++	}
++
+ 	mutex_lock(&extcon_dev_list_lock);
+ 	list_for_each_entry(edev, &extcon_dev_list, entry) {
+ 		if (edev->dev.parent && edev->dev.parent->of_node == node) {
+--- a/drivers/usb/dwc3/dwc3-msm.c
++++ b/drivers/usb/dwc3/dwc3-msm.c
+@@ -318,6 +318,7 @@
+ 	bool			hc_died;
+ 
+ 	struct extcon_nb	*extcon;
++	int			extcon_cnt;
+ 	int			ext_idx;
+ 	struct notifier_block	host_nb;
+ 
+@@ -3547,15 +3548,49 @@
+ 	return NOTIFY_DONE;
+ }
+ 
++static void dwc3_msm_extcon_unregister(struct dwc3_msm *mdwc)
++{
++	int idx;
++
++	if (!mdwc->extcon)
++		return;
++
++	for (idx = mdwc->extcon_cnt - 1; idx >= 0; idx--) {
++		struct extcon_dev *edev = mdwc->extcon[idx].edev;
++
++		if (!edev)
++			continue;
++
++		if (mdwc->extcon[idx].blocking_sync_nb.notifier_call) {
++			extcon_unregister_blocking_notifier(edev,
++				EXTCON_USB_HOST,
++				&mdwc->extcon[idx].blocking_sync_nb);
++			mdwc->extcon[idx].blocking_sync_nb.notifier_call = NULL;
++		}
++		if (mdwc->extcon[idx].id_nb.notifier_call) {
++			extcon_unregister_notifier(edev, EXTCON_USB_HOST,
++				&mdwc->extcon[idx].id_nb);
++			mdwc->extcon[idx].id_nb.notifier_call = NULL;
++		}
++		if (mdwc->extcon[idx].vbus_nb.notifier_call) {
++			extcon_unregister_notifier(edev, EXTCON_USB,
++				&mdwc->extcon[idx].vbus_nb);
++			mdwc->extcon[idx].vbus_nb.notifier_call = NULL;
++		}
++		mdwc->extcon[idx].edev = NULL;
++	}
++	mdwc->extcon_cnt = 0;
++}
++
+ static int dwc3_msm_extcon_register(struct dwc3_msm *mdwc)
+ {
+ 	struct device_node *node = mdwc->dev->of_node;
+ 	struct extcon_dev *edev;
+ 	int idx, extcon_cnt, ret = 0;
+-	bool check_vbus_state, check_id_state, phandle_found = false;
++	bool phandle_found = false;
+ 
+ 	extcon_cnt = of_count_phandle_with_args(node, "extcon", NULL);
+-	if (extcon_cnt < 0) {
++	if (extcon_cnt <= 0) {
+ 		dev_err(mdwc->dev, "of_count_phandle_with_args failed\n");
+ 		return -ENODEV;
+ 	}
+@@ -3565,55 +3600,83 @@
+ 	if (!mdwc->extcon)
+ 		return -ENOMEM;
+ 
++	/*
++	 * Resolve every extcon phandle before registering any notifier so an
++	 * error or -EPROBE_DEFER on a later entry never leaves dangling
++	 * notifier blocks or queued resume_work from earlier entries.
++	 */
+ 	for (idx = 0; idx < extcon_cnt; idx++) {
+ 		edev = extcon_get_edev_by_phandle(mdwc->dev, idx);
+-		if (IS_ERR(edev) && PTR_ERR(edev) != -ENODEV)
+-			return PTR_ERR(edev);
++		if (IS_ERR(edev) && PTR_ERR(edev) != -ENODEV) {
++			ret = PTR_ERR(edev);
++			goto err_free;
++		}
+ 
+ 		if (IS_ERR_OR_NULL(edev))
+ 			continue;
+ 
+-		check_vbus_state = check_id_state = true;
+ 		phandle_found = true;
+-
+ 		mdwc->extcon[idx].mdwc = mdwc;
+ 		mdwc->extcon[idx].edev = edev;
+ 		mdwc->extcon[idx].idx = idx;
++	}
++
++	if (!phandle_found) {
++		dev_err(mdwc->dev, "no extcon device found\n");
++		ret = -ENODEV;
++		goto err_free;
++	}
++
++	mdwc->extcon_cnt = extcon_cnt;
++
++	for (idx = 0; idx < extcon_cnt; idx++) {
++		edev = mdwc->extcon[idx].edev;
++		if (!edev)
++			continue;
+ 
+ 		mdwc->extcon[idx].vbus_nb.notifier_call =
+ 						dwc3_msm_vbus_notifier;
+ 		ret = extcon_register_notifier(edev, EXTCON_USB,
+ 						&mdwc->extcon[idx].vbus_nb);
+ 		if (ret < 0)
+-			check_vbus_state = false;
++			mdwc->extcon[idx].vbus_nb.notifier_call = NULL;
+ 
+ 		mdwc->extcon[idx].id_nb.notifier_call = dwc3_msm_id_notifier;
+ 		ret = extcon_register_notifier(edev, EXTCON_USB_HOST,
+ 						&mdwc->extcon[idx].id_nb);
+ 		if (ret < 0)
+-			check_id_state = false;
++			mdwc->extcon[idx].id_nb.notifier_call = NULL;
+ 
+ 		mdwc->extcon[idx].blocking_sync_nb.notifier_call =
+ 					dwc3_usb_blocking_sync;
+-		extcon_register_blocking_notifier(edev, EXTCON_USB_HOST,
++		ret = extcon_register_blocking_notifier(edev, EXTCON_USB_HOST,
+ 					&mdwc->extcon[idx].blocking_sync_nb);
++		if (ret < 0)
++			mdwc->extcon[idx].blocking_sync_nb.notifier_call = NULL;
++	}
+ 
+-		/* Update initial VBUS/ID state */
+-		if (check_vbus_state && extcon_get_state(edev, EXTCON_USB))
++	/* Update initial VBUS/ID state once all notifiers are registered */
++	for (idx = 0; idx < extcon_cnt; idx++) {
++		edev = mdwc->extcon[idx].edev;
++		if (!edev)
++			continue;
++
++		if (mdwc->extcon[idx].vbus_nb.notifier_call &&
++				extcon_get_state(edev, EXTCON_USB))
+ 			dwc3_msm_vbus_notifier(&mdwc->extcon[idx].vbus_nb,
+ 						true, edev);
+-		else  if (check_id_state &&
++		else if (mdwc->extcon[idx].id_nb.notifier_call &&
+ 				extcon_get_state(edev, EXTCON_USB_HOST))
+ 			dwc3_msm_id_notifier(&mdwc->extcon[idx].id_nb,
+ 						true, edev);
+ 	}
+ 
+-	if (!phandle_found) {
+-		dev_err(mdwc->dev, "no extcon device found\n");
+-		return -ENODEV;
+-	}
+-
+ 	return 0;
++
++err_free:
++	devm_kfree(mdwc->dev, mdwc->extcon);
++	mdwc->extcon = NULL;
++	return ret;
+ }
+ 
+ #define SMMU_BASE	0x90000000 /* Device address range base */
+@@ -4391,6 +4454,8 @@
+ 	device_remove_file(&pdev->dev, &dev_attr_mode);
+ 	device_remove_file(&pdev->dev, &dev_attr_usb_data_enabled);
+ 
++	dwc3_msm_extcon_unregister(mdwc);
++
+ 	if (mdwc->dpdm_nb.notifier_call) {
+ 		regulator_unregister_notifier(mdwc->dpdm_reg, &mdwc->dpdm_nb);
+ 		mdwc->dpdm_nb.notifier_call = NULL;
+@@ -4420,6 +4485,7 @@
+ 	}
+ 
+ 	cancel_delayed_work_sync(&mdwc->perf_vote_work);
++	cancel_work_sync(&mdwc->resume_work);
+ 	cancel_delayed_work_sync(&mdwc->sm_work);
+ 
+ 	dwc3_msm_clear_hsphy_flags(mdwc, PHY_HOST_MODE);
+--- a/include/linux/syscalls.h
++++ b/include/linux/syscalls.h
+@@ -501,6 +501,7 @@
+ asmlinkage long sys_mlockall(int flags);
+ asmlinkage long sys_munlockall(void);
+ asmlinkage long sys_madvise(unsigned long start, size_t len, int behavior);
++asmlinkage long sys_process_mrelease(int pidfd, unsigned int flags);
+ asmlinkage long sys_mincore(unsigned long start, size_t len,
+ 				unsigned char __user * vec);
+ 
+--- a/include/linux/thermal.h
++++ b/include/linux/thermal.h
+@@ -33,7 +33,7 @@
+ #include <uapi/linux/thermal.h>
+ 
+ #define THERMAL_TRIPS_NONE	-1
+-#define THERMAL_MAX_TRIPS	12
++#define THERMAL_MAX_TRIPS	16
+ 
+ /* invalid cooling state */
+ #define THERMAL_CSTATE_INVALID -1UL
+--- a/include/uapi/asm-generic/unistd.h
++++ b/include/uapi/asm-generic/unistd.h
+@@ -741,8 +741,17 @@
+ #define __NR_epoll_pwait2 441
+ __SC_COMP(__NR_epoll_pwait2, sys_epoll_pwait2, compat_sys_epoll_pwait2)
+ 
++/*
++ * 437..447 are reserved for syscalls this tree does not carry.  The table
++ * generators fill every slot up to __NR_syscalls - 1 with sys_ni_syscall, so
++ * leaving them unlisted makes them return -ENOSYS rather than shifting
++ * anything, and 448 keeps userspace's fixed numbering.
++ */
++#define __NR_process_mrelease 448
++__SYSCALL(__NR_process_mrelease, sys_process_mrelease)
++
+ #undef __NR_syscalls
+-#define __NR_syscalls 442
++#define __NR_syscalls 449
+ 
+ /*
+  * All syscalls below here should go away really,
+--- a/kernel/cgroup/cgroup.c
++++ b/kernel/cgroup/cgroup.c
+@@ -3792,6 +3792,22 @@
+ 		spin_unlock_irq(&cgroup_file_kn_lock);
+ 	}
+ 
++	/*
++	 * Droidspaces / LXC compatibility (Droidspaces-OSS kernel guide, non-GKI
++	 * step 3): when a hierarchy is mounted with "noprefix", every file is
++	 * exposed under its bare name ("shares"), but container runtimes and
++	 * systemd look for the prefixed name ("cpu.shares"). Publish a link
++	 * with the prefixed name as well, so both spellings resolve to the same
++	 * file. Files that opt out with CFTYPE_NO_PREFIX (the "cgroup.*" core
++	 * files) and files without an owning subsystem are left alone.
++	 */
++	if (cft->ss && (cgrp->root->flags & CGRP_ROOT_NOPREFIX) &&
++	    !(cft->flags & CFTYPE_NO_PREFIX)) {
++		snprintf(name, CGROUP_FILE_NAME_MAX, "%s.%s",
++			 cft->ss->name, cft->name);
++		kernfs_create_link(cgrp->kn, name, kn);
++	}
++
+ 	return 0;
+ }
+ 
+--- a/kernel/sys_ni.c
++++ b/kernel/sys_ni.c
+@@ -158,6 +158,7 @@
+ cond_syscall(compat_sys_io_getevents);
+ cond_syscall(sys_sysfs);
+ cond_syscall(sys_syslog);
++cond_syscall(sys_process_mrelease);
+ cond_syscall(sys_process_vm_readv);
+ cond_syscall(sys_process_vm_writev);
+ cond_syscall(compat_sys_process_vm_readv);
+--- a/mm/oom_kill.c
++++ b/mm/oom_kill.c
+@@ -18,6 +18,9 @@
+  */
+ 
+ #include <linux/oom.h>
++#include <linux/pid.h>
++#include <linux/file.h>
++#include <linux/syscalls.h>
+ #include <linux/mm.h>
+ #include <linux/err.h>
+ #include <linux/gfp.h>
+@@ -1169,3 +1172,139 @@
+ 
+ 	put_task_struct(p);
+ }
++
++#ifdef CONFIG_MMU
++/*
++ * This tree has no generic pidfd_get_pid(), so resolve the descriptor the way
++ * upstream does: only accept an anonymous inode created as a pidfd, which
++ * covers both pidfd_open() and CLONE_PIDFD.  Taking a reference here keeps the
++ * pid alive for the whole call, so pid_task() cannot return a recycled task.
++ */
++static struct pid *mrelease_pidfd_get_pid(int fd)
++{
++	struct pid *pid;
++	struct fd f;
++
++	f = fdget(fd);
++	if (!f.file)
++		return ERR_PTR(-EBADF);
++
++	if (f.file->f_op == &pidfd_fops)
++		pid = get_pid(f.file->private_data);
++	else
++		pid = ERR_PTR(-EBADF);
++
++	fdput(f);
++	return pid;
++}
++#endif
++
++/**
++ * sys_process_mrelease - release the memory of a dying process
++ * @pidfd: pidfd of the process to reap
++ * @flags: must be 0
++ *
++ * Ask the kernel to release the memory of a process that is already exiting
++ * (has passed exit_mm and cannot touch its address space again), instead of
++ * waiting for its mm to be freed through the normal exit path.  Android's
++ * lmkd uses this from its reaper to get memory back sooner on kill.
++ *
++ * Eligibility is deliberately narrow: the target must be scheduled to free its
++ * memory (task_will_free_mem), which rejects live processes, processes with
++ * live CLONE_VM peers, and coredumping ones.
++ */
++SYSCALL_DEFINE2(process_mrelease, int, pidfd, unsigned int, flags)
++{
++#ifdef CONFIG_MMU
++	struct mm_struct *mm = NULL;
++	struct task_struct *task;
++	struct task_struct *p;
++	bool reap = false;
++	struct pid *pid;
++	long ret = 0;
++
++	if (flags)
++		return -EINVAL;
++
++	pid = mrelease_pidfd_get_pid(pidfd);
++	if (IS_ERR(pid))
++		return PTR_ERR(pid);
++
++	task = get_pid_task(pid, PIDTYPE_TGID);
++	if (!task) {
++		ret = -ESRCH;
++		goto put_pid;
++	}
++
++	/*
++	 * Pick a thread that still has a reference to mm.  During a group exit
++	 * only some threads may still carry it, and find_lock_task_mm() returns
++	 * with the task lock held - task_unlock() below is what releases it.
++	 */
++	p = find_lock_task_mm(task);
++	if (!p) {
++		ret = -ESRCH;
++		goto put_task;
++	}
++
++	/*
++	 * mmget_not_zero() is what makes the mm safe to touch after we drop the
++	 * task lock: it refuses to pin an mm that is already being torn down.
++	 */
++	if (mmget_not_zero(p->mm)) {
++		mm = p->mm;
++		if (task_will_free_mem(p))
++			reap = true;
++		else {
++			/*
++			 * Report failure only when the work has not already been
++			 * done: MMF_OOM_SKIP means the mm has been drained, which
++			 * is success from the caller's point of view.
++			 */
++			if (!test_bit(MMF_OOM_SKIP, &mm->flags))
++				ret = -EINVAL;
++		}
++	}
++	task_unlock(p);
++
++	if (!reap)
++		goto drop_mm;
++
++	/*
++	 * Killable, because this can contend with the dying process's own
++	 * exit_mmap() taking mmap_sem for writing.  MMF_OOM_SKIP is re-checked
++	 * under the semaphore: exit_mmap() sets it under the write side, so the
++	 * check is only meaningful once we hold at least the read side.
++	 */
++	if (down_read_killable(&mm->mmap_sem)) {
++		ret = -EINTR;
++		goto drop_mm;
++	}
++
++	/*
++	 * Notifier-backed address spaces need nonblocking MMU invalidation
++	 * around the unmap, which this tree does not have.  __oom_reap_task_mm()
++	 * here does not do that bookkeeping - its only other caller,
++	 * oom_reap_task_mm(), refuses these mms itself and sleeps instead - so
++	 * refuse them too rather than unmap under a notifier.  Their normal exit
++	 * still releases the memory, just later.
++	 */
++	if (mm_has_notifiers(mm))
++		ret = -EAGAIN;
++	else if (!test_bit(MMF_OOM_SKIP, &mm->flags))
++		__oom_reap_task_mm(mm);
++
++	up_read(&mm->mmap_sem);
++
++drop_mm:
++	if (mm)
++		mmput(mm);
++put_task:
++	put_task_struct(task);
++put_pid:
++	put_pid(pid);
++	return ret;
++#else
++	return -ENOSYS;
++#endif /* CONFIG_MMU */
++}
+--- a/security/selinux/hooks.c
++++ b/security/selinux/hooks.c
+@@ -410,7 +410,9 @@
+ 		!strcmp(sb->s_type->name, "rootfs") ||
+ 		(selinux_policycap_cgroupseclabel() &&
+ 		 (!strcmp(sb->s_type->name, "cgroup") ||
+-		  !strcmp(sb->s_type->name, "cgroup2")));
++		  !strcmp(sb->s_type->name, "cgroup2"))) ||
++		/* Android: per-file labeling for functionfs endpoints */
++		!strcmp(sb->s_type->name, "functionfs");
+ }
+ 
+ static int selinux_is_sblabel_mnt(struct super_block *sb)
+@@ -772,7 +774,9 @@
+ 	    !strcmp(sb->s_type->name, "tracefs") ||
+ 	    !strcmp(sb->s_type->name, "pstore") ||
+ 	    !strcmp(sb->s_type->name, "binder") ||
+-	    !strcmp(sb->s_type->name, "bpf"))
++	    !strcmp(sb->s_type->name, "bpf") ||
++	    !strcmp(sb->s_type->name, "securityfs") ||
++	    !strcmp(sb->s_type->name, "functionfs"))
+ 		sbsec->flags |= SE_SBGENFS;
+ 
+ 	if (!strcmp(sb->s_type->name, "sysfs") ||

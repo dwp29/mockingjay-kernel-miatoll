@@ -15,12 +15,12 @@ case "$VARIANT" in
   ksu)
     CFG_VARIANT="$REPO_ROOT/configs/ksu.config"
     OUT="$TREE/out-ksu"
-    EXPECT_REL="4.14.357-openela-mockingjay-1.2"
+    EXPECT_REL="4.14.357-openela-mockingjay-1.3"
     ;;
   nonksu)
     CFG_VARIANT="$REPO_ROOT/configs/nonksu.config"
     OUT="$TREE/out-nonksu"
-    EXPECT_REL="4.14.357-openela-mockingjay-1.2-nonksu"
+    EXPECT_REL="4.14.357-openela-mockingjay-1.3-nonksu"
     ;;
   *)
     echo "ERROR: unknown variant '$VARIANT' (expected: ksu|nonksu)" >&2
@@ -138,10 +138,13 @@ required_common = [
     "SECURITY_SELINUX", "SECCOMP", "SECCOMP_FILTER", "DM_VERITY",
     "MODVERSIONS", "MODULE_SIG", "MODULE_SIG_FORCE",
     "PSTORE", "PSTORE_CONSOLE", "PSTORE_PMSG", "PSTORE_RAM",
+    "BINARY_PRINTF", "QTI_PDC_SDMMAGPIE", "PID_NS", "USER_NS",
 ]
 bad = [k for k in required_common if cfg.get(k) != "y"]
 if cfg.get("MODULE_FORCE_LOAD", "n") != "n":
     bad.append("MODULE_FORCE_LOAD!=n")
+if cfg.get("KPROBES", "n") != "n":
+    bad.append("KPROBES!=n")
 
 if variant == "ksu":
     for k in ["KSU", "KSU_MANUAL_HOOK", "KSU_SUSFS", "KSU_SUSFS_SUS_PATH",
