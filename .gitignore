@@ -19,9 +19,12 @@ keystore.env
 *.gz
 *.tar.*
 manager/app/src/main/jniLibs/arm64-v8a/libksud.so
+manager/app/src/main/assets/modules/*.zip
 manager/app/build/
 manager/build/
 manager/.gradle/
+.kotlin/
+manager/.kotlin/
 **/.cxx/
 manager/local.properties
 out-*/

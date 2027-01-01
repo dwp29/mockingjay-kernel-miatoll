@@ -7,22 +7,31 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MGR_DIR="$REPO_ROOT/manager"
 RELEASE_DIR="/home/antigravity/mockingjay-release"
-OUT_APK="$RELEASE_DIR/SYNTHETICA-ReV-1.0-Mockingjay-Manager.apk"
+OUT_APK="$RELEASE_DIR/SYNTHETICA-ReV-1.2-Mockingjay-Manager.apk"
 PIN_JSON="$REPO_ROOT/configs/manager-pin.json"
 KS_DIR="/home/antigravity/.secrets/mockingjay-keystore"
 KS_FILE="$KS_DIR/mockingjay-manager.jks"
 KS_ENV="$KS_DIR/keystore.env"
 DONOR_KSUD="/tmp/build-cache/donors/libksud.so"
+DONOR_REZYGISK="/tmp/build-cache/donors/ReZygisk-v1.0.0-release.zip"
 EXPECTED_KSUD_SHA="c305965796afb55ae8dad3a122935c995a818e07c637a9ef4c3e375202e4a427"
+EXPECTED_REZYGISK_SHA="7904649b8dcaf2b060c3432df4fee302aeb1258da199d2b425335e82d49510e6"
 BUILD_TOOLS="/opt/android-sdk/build-tools/35.0.0"
 
 export ANDROID_HOME="/opt/android-sdk"
 export ANDROID_SDK_ROOT="/opt/android-sdk"
 
-mkdir -p "$RELEASE_DIR" "$MGR_DIR/app/src/main/jniLibs/arm64-v8a"
+mkdir -p "$RELEASE_DIR" "$MGR_DIR/app/src/main/jniLibs/arm64-v8a" "$MGR_DIR/app/src/main/assets/modules"
 [ -f "$DONOR_KSUD" ] || { echo "ERROR: missing donor libksud.so at $DONOR_KSUD" >&2; exit 1; }
 echo "$EXPECTED_KSUD_SHA  $DONOR_KSUD" | sha256sum -c -
 cp -f "$DONOR_KSUD" "$MGR_DIR/app/src/main/jniLibs/arm64-v8a/libksud.so"
+
+if [ ! -f "$DONOR_REZYGISK" ]; then
+  echo "Downloading ReZygisk v1.0.0 donor..."
+  curl -fsSL -o "$DONOR_REZYGISK" "https://github.com/PerformanC/ReZygisk/releases/download/v1.0.0/ReZygisk-v1.0.0-release.zip"
+fi
+echo "$EXPECTED_REZYGISK_SHA  $DONOR_REZYGISK" | sha256sum -c -
+cp -f "$DONOR_REZYGISK" "$MGR_DIR/app/src/main/assets/modules/ReZygisk-v1.0.0-release.zip"
 
 [ -f "$KS_FILE" ] && [ -f "$KS_ENV" ] || { echo "ERROR: missing exclusive keystore in $KS_DIR" >&2; exit 1; }
 set -a
@@ -40,7 +49,7 @@ UNSIGNED_APK="$(find "$MGR_DIR/app/build/outputs/apk/release" -name '*-unsigned.
 [ -n "$UNSIGNED_APK" ] && [ -f "$UNSIGNED_APK" ] || { echo "ERROR: unsigned release APK not found" >&2; exit 1; }
 
 ALIGNED_APK="/tmp/build-cache/SYNTHETICA-ReV-aligned.apk"
-rm -f "$ALIGNED_APK" "$OUT_APK" "$OUT_APK.idsig"
+rm -f "$ALIGNED_APK" "$OUT_APK" "$OUT_APK.idsig" "$RELEASE_DIR/SYNTHETICA-ReV-1.0-Mockingjay-Manager.apk"
 "$BUILD_TOOLS/zipalign" -f -P 16 4 "$UNSIGNED_APK" "$ALIGNED_APK"
 
 "$BUILD_TOOLS/apksigner" sign \
@@ -70,10 +79,10 @@ echo "Expected cert SHA-256: $EXPECTED_CERT"
 echo "Actual   cert SHA-256: $ACTUAL_CERT"
 [ "$ACTUAL_CERT" = "$EXPECTED_CERT" ] || { echo "ERROR: certificate SHA-256 mismatch!" >&2; exit 1; }
 
-echo "=== Verifying bundled arm64-v8a native libraries ==="
-python3 - "$OUT_APK" "$EXPECTED_KSUD_SHA" <<'PY'
+echo "=== Verifying bundled arm64-v8a native libraries & offline ReZygisk ==="
+python3 - "$OUT_APK" "$EXPECTED_KSUD_SHA" "$EXPECTED_REZYGISK_SHA" <<'PY'
 import hashlib, sys, zipfile
-apk, exp_sha = sys.argv[1], sys.argv[2]
+apk, exp_sha, exp_rz = sys.argv[1], sys.argv[2], sys.argv[3]
 with zipfile.ZipFile(apk) as z:
     names = set(z.namelist())
     for req in ("lib/arm64-v8a/libksud.so", "lib/arm64-v8a/libkernelsu.so", "lib/arm64-v8a/libmjsusfs.so"):
@@ -85,7 +94,12 @@ with zipfile.ZipFile(apk) as z:
     ksud_data = z.read("lib/arm64-v8a/libksud.so")
     assert ksud_info.compress_type in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED), f"Unexpected compression type: {ksud_info.compress_type}"
     assert hashlib.sha256(ksud_data).hexdigest() == exp_sha, "libksud.so was modified or stripped!"
-    print("OK: All native libraries verified intact (unstripped exact bytes).")
+    rz_name = "assets/modules/ReZygisk-v1.0.0-release.zip"
+    assert rz_name in names, f"Missing {rz_name}"
+    rz_data = z.read(rz_name)
+    assert hashlib.sha256(rz_data).hexdigest() == exp_rz, "ReZygisk zip hash mismatch!"
+    print(f"  {rz_name}: size={len(rz_data)} bytes, sha256={exp_rz}")
+    print("OK: All native libraries and offline ReZygisk verified intact.")
 PY
 
 ls -lh "$OUT_APK"

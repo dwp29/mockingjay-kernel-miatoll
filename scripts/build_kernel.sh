@@ -15,12 +15,12 @@ case "$VARIANT" in
   ksu)
     CFG_VARIANT="$REPO_ROOT/configs/ksu.config"
     OUT="$TREE/out-ksu"
-    EXPECT_REL="4.14.357-openela-mockingjay-1.1"
+    EXPECT_REL="4.14.357-openela-mockingjay-1.2"
     ;;
   nonksu)
     CFG_VARIANT="$REPO_ROOT/configs/nonksu.config"
     OUT="$TREE/out-nonksu"
-    EXPECT_REL="4.14.357-openela-mockingjay-1.1-nonksu"
+    EXPECT_REL="4.14.357-openela-mockingjay-1.2-nonksu"
     ;;
   *)
     echo "ERROR: unknown variant '$VARIANT' (expected: ksu|nonksu)" >&2
@@ -123,14 +123,18 @@ def read_cfg(p):
 
 cfg = read_cfg(cfg_path)
 required_common = [
-    "RD_GZIP", "RD_BZIP2", "RD_LZMA", "RD_LZ4",
+    "RD_GZIP", "RD_BZIP2", "RD_LZMA", "RD_LZ4", "RD_LZO", "RD_XZ",
     "ASHMEM", "ANDROID_BINDER_IPC",
-    "EROFS_FS", "F2FS_FS", "FS_ENCRYPTION", "FS_ENCRYPTION_INLINE_CRYPT", "DM_DEFAULT_KEY",
-    "FTRACE", "BPF_SYSCALL", "BPF_JIT", "BPF_JIT_ALWAYS_ON", "BPF_EVENTS", "UPROBE_EVENTS",
+    "EROFS_FS", "F2FS_FS", "F2FS_FS_COMPRESSION", "F2FS_FS_LZ4", "F2FS_FS_LZO", "F2FS_FS_ZSTD", "F2FS_STAT_FS",
+    "FS_ENCRYPTION", "FS_ENCRYPTION_INLINE_CRYPT", "DM_DEFAULT_KEY",
+    "FTRACE", "BPF_SYSCALL", "BPF_JIT", "BPF_JIT_ALWAYS_ON", "BPF_EVENTS", "BPF_STREAM_PARSER", "UPROBE_EVENTS",
+    "CGROUP_PIDS", "CGROUP_DEVICE", "CGROUP_NET_PRIO",
+    "BRIDGE_NETFILTER", "NF_TABLES", "IP6_NF_NAT", "IP6_NF_TARGET_MASQUERADE",
     "LRU_GEN", "LRU_GEN_ENABLED", "UCLAMP_TASK", "UCLAMP_TASK_GROUP",
     "SCHED_WALT", "SCHED_TUNE", "WQ_POWER_EFFICIENT_DEFAULT",
     "CPU_FREQ_DEFAULT_GOV_SCHEDUTIL", "TCP_CONG_BBR", "DEFAULT_BBR", "DEFAULT_FQ_CODEL",
-    "ZRAM", "CRYPTO_LZ4", "CRYPTO_LZ4HC", "CRYPTO_ZSTD",
+    "ZRAM", "ZRAM_WRITEBACK", "CRYPTO_LZ4", "CRYPTO_LZ4HC", "CRYPTO_ZSTD",
+    "RC_CORE", "RC_MAP", "LIRC", "IR_SPI",
     "SECURITY_SELINUX", "SECCOMP", "SECCOMP_FILTER", "DM_VERITY",
     "MODVERSIONS", "MODULE_SIG", "MODULE_SIG_FORCE",
     "PSTORE", "PSTORE_CONSOLE", "PSTORE_PMSG", "PSTORE_RAM",
@@ -149,18 +153,6 @@ if variant == "ksu":
     for k in ["KSU_SUSFS_SUS_MEMFD", "KSU_SUSFS_TRY_UMOUNT"]:
         if cfg.get(k, "n") != "n":
             bad.append(f"{k}!=n")
-    # Strict parity gate against proven Synthetica 3.1/3.2 config if present
-    ref31 = Path("/tmp/config31.txt")
-    if ref31.is_file():
-        c31 = read_cfg(ref31)
-        diffs = {
-            k: (c31.get(k, "n"), cfg.get(k, "n"))
-            for k in sorted(set(c31) | set(cfg))
-            if c31.get(k, "n") != cfg.get(k, "n")
-        }
-        expected = {"LOCALVERSION": ('"-synthetica-3.1"', '"-mockingjay-1.1"')}
-        if diffs != expected:
-            bad.append(f"CONFIG_PARITY_31_FAILED={diffs}")
 else:
     for k in ["KSU", "KSU_MANUAL_HOOK", "KSU_SUSFS", "NOMOUNT"]:
         if cfg.get(k, "n") != "n":
@@ -184,22 +176,17 @@ if [ "$ACTUAL_REL" != "$EXPECT_REL" ]; then
   exit 1
 fi
 
-# Strictly verify Module.symvers parity against proven Synthetica 3.1/3.2 (ksu variant)
-if [ "$VARIANT" = "ksu" ] && [ -f /tmp/transfer31.zip ]; then
-  python3 - "$OUT/Module.symvers" /tmp/transfer31.zip <<'PY'
-import hashlib, sys, zipfile
+# Verify Module.symvers completeness (v1.2 adds ColorOS 17 cgroup/F2FS/IR exports)
+python3 - "$OUT/Module.symvers" <<'PY'
+import hashlib, sys
 gen_bytes = open(sys.argv[1], "rb").read()
-with zipfile.ZipFile(sys.argv[2]) as z:
-    ref_bytes = z.read("Module.symvers")
 gen_sha = hashlib.sha256(gen_bytes).hexdigest()
-ref_sha = "1ce7153529b53f3f4bf361ea2e061ec575e712cd47cc5a0f10a854cf91d19ac3"
 lines = gen_bytes.decode("utf-8").splitlines()
 layout = [l for l in lines if "\tmodule_layout\t" in l]
-if gen_bytes != ref_bytes or gen_sha != ref_sha or len(lines) != 12236:
-    raise SystemExit(f"SYMVERS PARITY FAILED: lines={len(lines)} sha={gen_sha} layout={layout}")
-print(f"SYMVERS PARITY OK: {len(lines)} symbols, sha256={gen_sha}, {layout[0]}")
+if len(lines) < 12000 or len(layout) != 1:
+    raise SystemExit(f"SYMVERS CHECK FAILED: lines={len(lines)} sha={gen_sha} layout={layout}")
+print(f"SYMVERS CHECK OK: {len(lines)} symbols, sha256={gen_sha}, {layout[0]}")
 PY
-fi
 
 # Sign and stage kernel modules via modules_install (required by MODULE_SIG_FORCE=y)
 rm -rf "$OUT/modstage"

@@ -18,17 +18,23 @@ import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Locale
+import java.util.concurrent.Executors
+import kotlin.math.abs
 
 class MockingjayJsBridge(
     private val context: Context,
     private val onPickModuleZip: () -> Unit,
     private val onEvalJs: (String) -> Unit,
+    private val getSafeInsets: () -> Pair<Int, Int> = { Pair(28, 14) },
+    private val onLightModeChanged: (Boolean) -> Unit = {},
 ) {
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val ioPool = Executors.newCachedThreadPool()
 
     private fun readProp(key: String): String {
         val r = RootShell.execUnprivileged("getprop ${RootShell.shQuote(key)}")
-        return if (r.ok) r.stdout else ""
+        return if (r.ok) r.stdout.trim() else ""
     }
 
     private fun readFirstLine(path: String): String =
@@ -38,12 +44,18 @@ class MockingjayJsBridge(
         val osrel = readFirstLine("/proc/sys/kernel/osrelease")
         if (osrel.isNotEmpty()) return osrel
         val r = RootShell.execUnprivileged("uname -r")
-        return if (r.ok && r.stdout.isNotEmpty()) r.stdout else (System.getProperty("os.version") ?: "4.14.357-openela-mockingjay-1.0")
+        return if (r.ok && r.stdout.isNotEmpty()) r.stdout else (System.getProperty("os.version") ?: "4.14.357-openela-mockingjay-1.2")
     }
 
     private fun getRomLabel(): String {
+        val oplusDisp = readProp("ro.build.version.oplusrom.display")
+        if (oplusDisp.isNotEmpty()) return "ColorOS $oplusDisp"
+        val oplusVer = readProp("ro.build.version.oplusrom")
+        if (oplusVer.isNotEmpty()) return "ColorOS $oplusVer"
         val inf = readProp("ro.infinity.version")
         if (inf.isNotEmpty()) return "Project Infinity $inf"
+        val hyper = readProp("ro.mi.os.version.name")
+        if (hyper.isNotEmpty()) return "HyperOS $hyper"
         val los = readProp("ro.lineage.version")
         if (los.isNotEmpty()) return "LineageOS $los"
         val cr = readProp("ro.crdroid.version")
@@ -67,31 +79,256 @@ class MockingjayJsBridge(
 
     private data class BatteryTelemetry(
         val tempC: Int,
+        val tempFloat: Float,
         val watt: Int,
+        val wattFloat: Float,
         val charging: Boolean,
         val pct: Int,
         val fccMa: Int,
+        val currMa: Int,
+        val battVoltMv: Int,
+        val vbusMv: Int,
+        val realType: String,
+        val chargeType: String,
+        val statusLabel: String,
+        val thermalLevel: Int,
+        val cycleCount: Int,
         val chargingEnabled: Boolean,
     )
 
-    private fun getBatteryTelemetry(): BatteryTelemetry {
+    private fun normalizeCurrentMa(raw: Long): Int {
+        val a = abs(raw)
+        return when {
+            a >= 10000L -> (a / 1000L).toInt() // microamps -> mA
+            else -> a.toInt() // already milliamps on some Xiaomi CAF builds
+        }
+    }
+
+    private fun formatChargerType(raw: String, charging: Boolean): String {
+        if (!charging && raw.isEmpty()) return "Tidak Dicas"
+        val up = raw.uppercase(Locale.ROOT)
+        return when {
+            up.contains("PD_PPS") || up.contains("PPS") -> "USB PD PPS (33W)"
+            up.contains("PD") -> "USB Power Delivery"
+            up.contains("HVDCP_3P5") || up.contains("QC3P5") -> "Quick Charge 3.5"
+            up.contains("HVDCP_3") -> "Quick Charge 3.0"
+            up.contains("HVDCP") -> "Quick Charge 2.0"
+            up.contains("DCP") -> "Adaptor AC (DCP)"
+            up.contains("CDP") -> "USB CDP"
+            up.contains("USB_FLOAT") -> "USB Float"
+            up.contains("USB") -> "USB Standar"
+            charging -> raw.ifEmpty { "Pengisian Aktif" }
+            else -> "Baterai"
+        }
+    }
+
+    private fun getBatteryTelemetry(useRootSysfs: Boolean = false): BatteryTelemetry {
         val bm = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
         val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-        val tempTenths = intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 360) ?: 360
-        val tempC = (tempTenths / 10.0).toInt()
-        val status = intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
-        val charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
+        val statusInt = intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+        val charging = statusInt == BatteryManager.BATTERY_STATUS_CHARGING || statusInt == BatteryManager.BATTERY_STATUS_FULL
         val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
         val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
         val pct = if (level >= 0 && scale > 0) (level * 100 / scale) else 0
-        val voltMv = intent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 4000) ?: 4000
-        val currUa = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
-        val watt = ((kotlin.math.abs(currUa.toLong()) / 1_000_000.0) * (voltMv / 1000.0)).toInt()
-        val fccRaw = readFirstLine("/sys/class/power_supply/battery/constant_charge_current_max").toLongOrNull() ?: 0L
-        val fccMa = (fccRaw / 1000L).toInt()
-        val chgEnStr = readFirstLine("/sys/class/power_supply/battery/charging_enabled")
-        val chargingEnabled = if (chgEnStr.isEmpty()) charging else chgEnStr != "0"
-        return BatteryTelemetry(tempC, watt, charging, pct, fccMa, chargingEnabled)
+        val intentTemp = intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 350) ?: 350
+        val intentVoltMv = intent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 4000) ?: 4000
+
+        var currRaw = bm.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
+        var battVoltUv = intentVoltMv.toLong() * 1000L
+        var vbusUv = 0L
+        var tempDeci = intentTemp
+        var fccUa = 0L
+        var realType = ""
+        var chargeType = ""
+        var statusStr = ""
+        var thermLvl = -1
+        var cycle = -1
+        var chgEnStr = ""
+
+        if (useRootSysfs) {
+            val r = RootShell.execRoot(
+                "echo \"C|\$(cat /sys/class/power_supply/battery/current_now 2>/dev/null)\"; " +
+                    "echo \"V|\$(cat /sys/class/power_supply/battery/voltage_now 2>/dev/null)\"; " +
+                    "echo \"T|\$(cat /sys/class/power_supply/battery/temp 2>/dev/null)\"; " +
+                    "echo \"FCC|\$(cat /sys/class/power_supply/battery/constant_charge_current_max 2>/dev/null)\"; " +
+                    "echo \"EN|\$(cat /sys/class/power_supply/battery/charging_enabled 2>/dev/null)\"; " +
+                    "echo \"ST|\$(cat /sys/class/power_supply/battery/status 2>/dev/null)\"; " +
+                    "echo \"CT|\$(cat /sys/class/power_supply/battery/charge_type 2>/dev/null)\"; " +
+                    "echo \"TL|\$(cat /sys/class/power_supply/battery/system_temp_level 2>/dev/null)\"; " +
+                    "echo \"CY|\$(cat /sys/class/power_supply/battery/cycle_count 2>/dev/null)\"; " +
+                    "echo \"UV|\$(cat /sys/class/power_supply/usb/voltage_now 2>/dev/null)\"; " +
+                    "echo \"RT|\$(cat /sys/class/power_supply/usb/real_type 2>/dev/null)\"",
+                4,
+            )
+            if (r.ok && r.stdout.isNotEmpty()) {
+                for (ln in r.stdout.lines()) {
+                    val idx = ln.indexOf('|')
+                    if (idx <= 0) continue
+                    val k = ln.substring(0, idx)
+                    val v = ln.substring(idx + 1).trim()
+                    if (v.isEmpty()) continue
+                    when (k) {
+                        "C" -> v.toLongOrNull()?.let { currRaw = it }
+                        "V" -> v.toLongOrNull()?.let { if (it > 0) battVoltUv = it }
+                        "T" -> v.toIntOrNull()?.let { tempDeci = it }
+                        "FCC" -> v.toLongOrNull()?.let { fccUa = it }
+                        "EN" -> chgEnStr = v
+                        "ST" -> statusStr = v
+                        "CT" -> chargeType = v
+                        "TL" -> v.toIntOrNull()?.let { thermLvl = it }
+                        "CY" -> v.toIntOrNull()?.let { cycle = it }
+                        "UV" -> v.toLongOrNull()?.let { vbusUv = it }
+                        "RT" -> realType = v
+                    }
+                }
+            }
+        } else {
+            val sCurr = readFirstLine("/sys/class/power_supply/battery/current_now").toLongOrNull()
+            if (sCurr != null && sCurr != 0L) currRaw = sCurr
+            fccUa = readFirstLine("/sys/class/power_supply/battery/constant_charge_current_max").toLongOrNull() ?: 0L
+            chgEnStr = readFirstLine("/sys/class/power_supply/battery/charging_enabled")
+            realType = readFirstLine("/sys/class/power_supply/usb/real_type")
+            thermLvl = readFirstLine("/sys/class/power_supply/battery/system_temp_level").toIntOrNull() ?: -1
+        }
+
+        val battVoltMv = if (battVoltUv >= 100000L) (battVoltUv / 1000L).toInt() else battVoltUv.toInt()
+        val vbusMv = if (vbusUv >= 100000L) (vbusUv / 1000L).toInt() else vbusUv.toInt()
+        val currMa = normalizeCurrentMa(currRaw)
+        val wattFloat = ((currMa / 1000.0) * (battVoltMv / 1000.0)).toFloat()
+        val tempFloat = (tempDeci / 10.0f)
+        val fccMa = if (fccUa >= 10000L) (fccUa / 1000L).toInt() else fccUa.toInt()
+        val isChgReal = charging || statusStr.equals("Charging", true) || statusStr.equals("Full", true)
+        val chargingEnabled = if (chgEnStr.isEmpty()) isChgReal else chgEnStr != "0"
+        val statusLabel = when {
+            statusStr.equals("Full", true) || statusInt == BatteryManager.BATTERY_STATUS_FULL -> "Penuh"
+            !chargingEnabled && isChgReal -> "Bypass / Tertahan"
+            statusStr.equals("Charging", true) || statusInt == BatteryManager.BATTERY_STATUS_CHARGING -> "Mengisi Daya"
+            else -> "Menggunakan Baterai"
+        }
+
+        return BatteryTelemetry(
+            tempC = (tempDeci / 10.0).toInt(),
+            tempFloat = tempFloat,
+            watt = wattFloat.toInt(),
+            wattFloat = wattFloat,
+            charging = isChgReal,
+            pct = pct,
+            fccMa = fccMa,
+            currMa = currMa,
+            battVoltMv = battVoltMv,
+            vbusMv = vbusMv,
+            realType = formatChargerType(realType, isChgReal),
+            chargeType = chargeType.ifEmpty { if (isChgReal) "Fast" else "Normal" },
+            statusLabel = statusLabel,
+            thermalLevel = thermLvl,
+            cycleCount = cycle,
+            chargingEnabled = chargingEnabled,
+        )
+    }
+
+    private fun evalConsoleStart(title: String) {
+        onEvalJs("window.onConsoleStart && window.onConsoleStart(${JSONObject.quote(title)})")
+    }
+
+    private fun evalConsoleLine(line: String) {
+        onEvalJs("window.onConsoleLine && window.onConsoleLine(${JSONObject.quote(line)})")
+    }
+
+    private fun evalConsoleDone(title: String, ok: Boolean, canReboot: Boolean = true) {
+        onEvalJs("window.onConsoleDone && window.onConsoleDone(${JSONObject.quote(title)}, $ok, $canReboot)")
+    }
+
+    private fun detectConflictsJson(): JSONObject {
+        val r = RootShell.execRoot(
+            "ov=0; [ -d /data/adb/modules/meta-overlayfs ] && [ ! -f /data/adb/modules/meta-overlayfs/disable ] && [ ! -f /data/adb/modules/meta-overlayfs/remove ] && ov=1; " +
+                "ts=0; [ -d /data/adb/modules/tricky_store ] && [ ! -f /data/adb/modules/tricky_store/disable ] && [ ! -f /data/adb/modules/tricky_store/remove ] && ts=1; " +
+                "echo \"C|\$ov|\$ts\"",
+            5,
+            globalMnt = true,
+        )
+        var overlayConflict = false
+        var trickyActive = false
+        for (ln in r.stdout.lines()) {
+            if (ln.startsWith("C|")) {
+                val p = ln.split("|")
+                overlayConflict = p.getOrNull(1) == "1"
+                trickyActive = p.getOrNull(2) == "1"
+            }
+        }
+        val adbOn = RootShell.execUnprivileged("settings get global adb_enabled").stdout.trim() == "1"
+        val devOn = RootShell.execUnprivileged("settings get global development_settings_enabled").stdout.trim() == "1"
+        return JSONObject()
+            .put("overlayFsConflict", overlayConflict)
+            .put("trickyStoreActive", trickyActive)
+            .put("devOptionsVisible", adbOn || devOn)
+    }
+
+    @JavascriptInterface
+    fun getSafeInsetsJson(): String {
+        val (t, b) = getSafeInsets()
+        return JSONObject().put("top", t).put("bottom", b).toString()
+    }
+
+    @JavascriptInterface
+    fun setLightMode(isLight: Boolean) {
+        prefs.edit().putString("ui_mode", if (isLight) "light" else "dark").apply()
+        onLightModeChanged(isLight)
+    }
+
+    @JavascriptInterface
+    fun callAsync(reqId: String, action: String, arg1: String, arg2: String) {
+        ioPool.execute {
+            val resultStr = try {
+                when (action) {
+                    "getInitialState" -> getInitialStateJson()
+                    "getLiveCharge" -> getLiveChargeTelemetryJson()
+                    "getTelemetry" -> getTelemetryJson()
+                    "getModules" -> getModulesJson()
+                    "getApps" -> getAppsJson()
+                    "getZygiskStatus" -> getZygiskStatusJson()
+                    "setZygiskEnabled" -> JSONObject().put("ok", setZygiskEnabled(arg1 == "true")).toString()
+                    "getNoMountStatus" -> getNoMountStatusJson()
+                    "setNoMountSync" -> setNoMountSync(arg1 == "true")
+                    "clearNoMountRules" -> clearNoMountRules()
+                    "getNoMountRules" -> getNoMountRulesText()
+                    "verifyBootSecurity" -> verifyBootSecurityJson()
+                    "getNetworkPrivacy" -> getNetworkPrivacyJson()
+                    "getConflicts" -> detectConflictsJson().toString()
+                    "setRootEnabled" -> JSONObject().put("ok", setRootEnabled(arg1 == "true")).toString()
+                    "setStrictSuHide" -> JSONObject().put("ok", setStrictSuHide(arg1 == "true")).toString()
+                    "setSusfsStealth" -> setSusfsStealth(arg1 == "true")
+                    "setSusfsOption" -> setSusfsOption(arg1, arg2 == "true")
+                    "getSusfsFeatures" -> getSusfsFeaturesText()
+                    "setSelinuxStealth" -> JSONObject().put("ok", setSelinuxStealth(arg1 == "true")).toString()
+                    "nukeExt4Sysfs" -> nukeExt4Sysfs()
+                    "applyDeviceDisguise" -> applyDeviceDisguise(arg1)
+                    "applyFastCharge" -> applyFastCharge(arg1)
+                    "setAppRule" -> {
+                        val j = JSONObject(arg1)
+                        JSONObject().put("ok", setAppRule(j.getString("pkg"), j.getInt("uid"), j.getString("rule"))).toString()
+                    }
+                    "applyBankingShield" -> applyBankingShieldJson()
+                    "setAutoBankShield" -> {
+                        prefs.edit().putBoolean("auto_bank_shield", arg1 == "true").apply()
+                        JSONObject().put("ok", true).toString()
+                    }
+                    "fixOverlayFsConflict" -> disableOverlayFsAndEnableNoMountJson()
+                    "setStealthDevMode" -> setStealthDeveloperMode(arg1 == "true")
+                    "toggleModule" -> JSONObject().put("ok", toggleModule(arg1, arg2 == "true")).toString()
+                    "uninstallModule" -> JSONObject().put("ok", uninstallModule(arg1)).toString()
+                    "setVpnStealth" -> setVpnStealth(arg1 == "true")
+                    "applyPrivateDns" -> applyPrivateDns(arg1 == "true", arg2)
+                    "setPerfProfile" -> setPerfProfile(arg1)
+                    "setCloakApp" -> JSONObject().put("ok", setCloakApp(arg1 == "true")).toString()
+                    "setBootProtect" -> JSONObject().put("ok", setBootProtect(arg1 == "true")).toString()
+                    "systemPowerAction" -> systemPowerAction(arg1)
+                    else -> JSONObject().put("error", "unknown_action:$action").toString()
+                }
+            } catch (t: Throwable) {
+                JSONObject().put("error", t.message ?: "bridge_error").toString()
+            }
+            onEvalJs("window.onBridgeAsync && window.onBridgeAsync(${JSONObject.quote(reqId)}, ${JSONObject.quote(resultStr)})")
+        }
     }
 
     @JavascriptInterface
@@ -116,30 +353,49 @@ class MockingjayJsBridge(
             }
         }
 
-        val tel = getBatteryTelemetry()
+        val tel = getBatteryTelemetry(useRootSysfs = isMgr)
         val kernelReal = getKernelReleaseReal()
         val isNonKsu = kernelReal.contains("nonksu") || (!isMgr && ksuVer == 0)
+        val hwName = readProp("ro.boot.hwname").ifEmpty { readProp("ro.product.board") }
+        val (safeTop, safeBottom) = getSafeInsets()
+        val conflicts = if (isMgr) detectConflictsJson() else JSONObject()
 
+        obj.put("managerVersion", "1.2.0")
         obj.put("isManager", isMgr)
         obj.put("isNonKsu", isNonKsu)
         obj.put("ksuVersion", ksuVer)
         obj.put("ksuTag", ksuTag)
         obj.put("hookMode", hook.ifEmpty { if (isNonKsu) "Non-KSU" else "Manual" })
         obj.put("suEnabled", suEnabled)
+        obj.put("strictSuHide", prefs.getBoolean("strict_su_hide", false))
         obj.put("umountDefault", umountDef)
+        obj.put("autoBankShield", prefs.getBoolean("auto_bank_shield", true))
+        obj.put("overlayFsConflict", conflicts.optBoolean("overlayFsConflict", false))
+        obj.put("trickyStoreActive", conflicts.optBoolean("trickyStoreActive", false))
+        obj.put("devOptionsVisible", conflicts.optBoolean("devOptionsVisible", false))
         obj.put("susfsVersion", susfsVer)
         obj.put("susfsActive", susfsActive || prefs.getBoolean("susfs_stealth", true))
         obj.put("spoofUname515", prefs.getBoolean("spoof_uname_515", false))
         obj.put("selinuxStealth", selinuxHide)
         obj.put("nomountSync", prefs.getBoolean("nomount_sync", false))
         obj.put("vpnStealth", prefs.getBoolean("vpn_stealth", false))
-        obj.put("disguisePreset", prefs.getString("device_disguise", "Asli (miatoll)"))
+        obj.put("disguisePreset", prefs.getString("device_disguise", "Asli ROM"))
         obj.put("deviceModel", readProp("ro.product.model").ifEmpty { Build.MODEL ?: "miatoll" })
+        obj.put("hwName", hwName.ifEmpty { "miatoll" })
         obj.put("kernelRelease", kernelReal)
         obj.put("romLabel", getRomLabel())
         obj.put("androidLabel", getAndroidLabel())
         obj.put("batteryTempC", tel.tempC)
+        obj.put("batteryTempFloat", tel.tempFloat.toDouble())
         obj.put("chargingWatt", tel.watt)
+        obj.put("chargingWattFloat", tel.wattFloat.toDouble())
+        obj.put("currMa", tel.currMa)
+        obj.put("battVoltMv", tel.battVoltMv)
+        obj.put("vbusMv", tel.vbusMv)
+        obj.put("realType", tel.realType)
+        obj.put("statusLabel", tel.statusLabel)
+        obj.put("thermalLevel", tel.thermalLevel)
+        obj.put("cycleCount", tel.cycleCount)
         obj.put("isCharging", tel.charging)
         obj.put("batteryPct", tel.pct)
         obj.put("fccMa", tel.fccMa)
@@ -159,6 +415,8 @@ class MockingjayJsBridge(
         obj.put("depth", prefs.getString("ui_depth", "Sedang"))
         obj.put("privateDnsHost", prefs.getString("private_dns_host", "dns.adguard-dns.com"))
         obj.put("privateDnsEnabled", prefs.getBoolean("private_dns_on", false))
+        obj.put("safeTop", safeTop)
+        obj.put("safeBottom", safeBottom)
         return obj.toString()
     }
 
@@ -166,7 +424,10 @@ class MockingjayJsBridge(
     fun saveUiPref(key: String, value: String) {
         when (key) {
             "theme" -> prefs.edit().putString("ui_theme", value).apply()
-            "mode" -> prefs.edit().putString("ui_mode", value).apply()
+            "mode" -> {
+                prefs.edit().putString("ui_mode", value).apply()
+                onLightModeChanged(value == "light")
+            }
             "depth" -> prefs.edit().putString("ui_depth", value).apply()
             "tilt" -> prefs.edit().putBoolean("ui_tilt", value == "true").apply()
         }
@@ -176,6 +437,17 @@ class MockingjayJsBridge(
     fun setRootEnabled(enabled: Boolean): Boolean {
         if (!Natives.loaded) return false
         return runCatching { Natives.setSuEnabled(enabled) }.getOrDefault(false)
+    }
+
+    @JavascriptInterface
+    fun setStrictSuHide(hide: Boolean): Boolean {
+        prefs.edit().putBoolean("strict_su_hide", hide).apply()
+        if (!Natives.loaded) return false
+        return runCatching {
+            Natives.setDefaultUmountModules(true)
+            Natives.setKernelUmountEnabled(true)
+            Natives.setSuEnabled(!hide)
+        }.getOrDefault(false)
     }
 
     @JavascriptInterface
@@ -206,11 +478,17 @@ class MockingjayJsBridge(
             }
             "sysFolder" -> {
                 if (enabled) {
-                    val paths = listOf(
+                    val paths = mutableListOf(
                         "/data/adb", "/data/adb/ksu", "/data/adb/modules",
                         "/data/local/tmp/susfs", "/system/bin/su", "/vendor/bin/su",
+                        "/sdcard/TWRP", "/sdcard/Fox", "/sdcard/OrangeFox",
+                        "/sdcard/Mockingjay", "/sdcard/Mockingjay-logs",
+                        "/system/addon.d", "/system/bin/install-recovery.sh",
+                        "/vendor/bin/install-recovery.sh",
                     )
-                    val cmd = paths.joinToString("; ") { "$qt add_sus_path ${RootShell.shQuote(it)}" }
+                    File(context.applicationInfo.sourceDir).parentFile?.absolutePath?.let { paths.add(it) }
+                    paths.add("/data/data/${context.packageName}")
+                    val cmd = paths.joinToString("; ") { "$qt add_sus_path ${RootShell.shQuote(it)} 2>/dev/null || true" }
                     val r = RootShell.execRoot(cmd)
                     if (r.ok) "OK" else "ERR:${r.stderr}"
                 } else {
@@ -281,6 +559,51 @@ class MockingjayJsBridge(
     }
 
     @JavascriptInterface
+    fun applyBankingShieldJson(): String {
+        val (protectedCount, pathsHidden) = applyBankingShieldShell(context)
+        val conflicts = detectConflictsJson()
+        return JSONObject()
+            .put("ok", true)
+            .put("appsProtected", protectedCount)
+            .put("pathsHidden", pathsHidden)
+            .put("overlayFsConflict", conflicts.optBoolean("overlayFsConflict", false))
+            .toString()
+    }
+
+    @JavascriptInterface
+    fun disableOverlayFsAndEnableNoMountJson(): String {
+        val ksud = RootShell.findKsud(context) ?: "/data/adb/ksud"
+        RootShell.execRoot(
+            "${RootShell.shQuote(ksud)} module disable meta-overlayfs 2>/dev/null || true; " +
+                "touch /data/adb/modules/meta-overlayfs/disable 2>/dev/null || true",
+            10,
+            globalMnt = true,
+        )
+        prefs.edit().putBoolean("nomount_sync", true).apply()
+        val rules = syncNoMountRules(context)
+        return JSONObject()
+            .put("ok", true)
+            .put("nomountRules", rules)
+            .put("message", "OverlayFS MetaModule dinonaktifkan & NoMount disinkronkan ($rules aturan). Reboot agar /proc/mounts bersih total.")
+            .toString()
+    }
+
+    @JavascriptInterface
+    fun setStealthDeveloperMode(hide: Boolean): String {
+        val cmd = if (hide) {
+            "settings put global adb_enabled 0; settings put global development_settings_enabled 0"
+        } else {
+            "settings put global development_settings_enabled 1; settings put global adb_enabled 1"
+        }
+        val r = RootShell.execRoot(cmd, 6)
+        return JSONObject()
+            .put("ok", r.ok)
+            .put("hidden", hide)
+            .put("message", if (hide) "USB Debugging & Opsi Pengembang disembunyikan." else "USB Debugging & Opsi Pengembang ditampilkan kembali.")
+            .toString()
+    }
+
+    @JavascriptInterface
     fun applyDeviceDisguise(preset: String): String {
         prefs.edit().putString("device_disguise", preset).apply()
         return applyDeviceDisguiseShell(context, preset)
@@ -333,52 +656,74 @@ class MockingjayJsBridge(
         return r.stdout.ifEmpty { if (r.ok) "Belum ada aturan NoMount aktif." else "Gagal: ${r.stderr}" }
     }
 
-    /* --- Zygisk Controller (Zygisk Next / ReZygisk) --- */
+    /* --- Zygisk Controller (Fixed detection for ReZygisk v1.0.0 & Zygisk Next + Offline Embedded Install) --- */
     @JavascriptInterface
     fun getZygiskStatusJson(): String {
+        val selfEnv = System.getenv("ZYGISK_ENABLED") == "1"
         val o = JSONObject()
             .put("installed", false)
             .put("provider", "Belum Terpasang")
             .put("moduleId", "")
             .put("version", "")
             .put("enabled", false)
-            .put("running", false)
+            .put("running", selfEnv)
+            .put("hasEmbedded", true)
 
         val r = RootShell.execRoot(
-            "for id in zygisksu rezygisk; do " +
+            "for id in rezygisk zygisksu; do " +
                 "d=\"/data/adb/modules/\$id\"; " +
                 "[ -d \"\$d\" ] || continue; " +
                 "[ -f \"\$d/remove\" ] && continue; " +
                 "dis=0; [ -f \"\$d/disable\" ] && dis=1; " +
                 "ver=\$(grep '^version=' \"\$d/module.prop\" 2>/dev/null | head -n1 | cut -d= -f2-); " +
                 "name=\$(grep '^name=' \"\$d/module.prop\" 2>/dev/null | head -n1 | cut -d= -f2-); " +
-                "echo \"FOUND|\$id|\$dis|\$ver|\$name\"; break; " +
+                "desc=\$(grep '^description=' \"\$d/module.prop\" 2>/dev/null | head -n1 | cut -d= -f2-); " +
+                "echo \"FOUND|\$id|\$dis|\$ver|\$name|\$desc\"; break; " +
                 "done; " +
-                "pid=\$(pidof zygiskd rezygiskd zygisk-ptrace64 2>/dev/null || true); " +
-                "echo \"PID|\$pid\"",
+                "pids=\$(pidof zygiskd zygiskd64 zygiskd32 rezygiskd zn-daemon zygisk-ptrace64 zygisk-ptrace32 2>/dev/null || true); " +
+                "echo \"PID|\$pids\"; " +
+                "rt=0; " +
+                "if [ -d /data/adb/rezygisk ] && [ -n \"\$(ls -A /data/adb/rezygisk 2>/dev/null)\" ]; then rt=1; fi; " +
+                "if [ -d /data/adb/zygisksu ] && [ -n \"\$(ls -A /data/adb/zygisksu 2>/dev/null)\" ]; then rt=1; fi; " +
+                "echo \"RT|\$rt\"; " +
+                "map=0; " +
+                "zp=\$(pidof zygote64 zygote 2>/dev/null | awk '{print \$1}'); " +
+                "if [ -n \"\$zp\" ] && grep -qiE 'zygisk|rezygisk' \"/proc/\$zp/maps\" 2>/dev/null; then map=1; fi; " +
+                "echo \"MAP|\$map\"; " +
+                "pshit=\$(ps -A -o ARGS 2>/dev/null | grep -E 'zygisk-ptrace|zygiskd|zn-daemon' | grep -v grep | head -n1 || true); " +
+                "echo \"PS|\$pshit\"",
             6,
             globalMnt = true,
         )
         if (!r.ok && r.stdout.isEmpty()) return o.toString()
 
+        var isRunning = selfEnv
         for (line in r.stdout.lines()) {
-            if (line.startsWith("FOUND|")) {
-                val p = line.split("|", limit = 5)
-                val id = p.getOrNull(1) ?: ""
-                val dis = p.getOrNull(2) == "1"
-                val ver = p.getOrNull(3) ?: ""
-                val name = p.getOrNull(4)?.takeIf { it.isNotEmpty() }
-                    ?: if (id == "zygisksu") "Zygisk Next" else "ReZygisk"
-                o.put("installed", true)
-                o.put("moduleId", id)
-                o.put("provider", name)
-                o.put("version", ver)
-                o.put("enabled", !dis)
-            } else if (line.startsWith("PID|")) {
-                val pid = line.removePrefix("PID|").trim()
-                o.put("running", pid.isNotEmpty())
+            when {
+                line.startsWith("FOUND|") -> {
+                    val p = line.split("|", limit = 6)
+                    val id = p.getOrNull(1) ?: ""
+                    val dis = p.getOrNull(2) == "1"
+                    val ver = p.getOrNull(3) ?: ""
+                    val name = p.getOrNull(4)?.takeIf { it.isNotEmpty() }
+                        ?: if (id == "zygisksu") "Zygisk Next" else "ReZygisk"
+                    val desc = p.getOrNull(5) ?: ""
+                    if (!dis && (desc.contains("is running", true) || desc.contains("Active", true) || desc.contains("monitor", true))) {
+                        isRunning = true
+                    }
+                    o.put("installed", true)
+                    o.put("moduleId", id)
+                    o.put("provider", name)
+                    o.put("version", ver)
+                    o.put("enabled", !dis)
+                }
+                line.startsWith("PID|") -> if (line.removePrefix("PID|").trim().isNotEmpty()) isRunning = true
+                line.startsWith("RT|") -> if (line.removePrefix("RT|").trim() == "1") isRunning = true
+                line.startsWith("MAP|") -> if (line.removePrefix("MAP|").trim() == "1") isRunning = true
+                line.startsWith("PS|") -> if (line.removePrefix("PS|").trim().isNotEmpty()) isRunning = true
             }
         }
+        o.put("running", isRunning && o.optBoolean("enabled", false))
         return o.toString()
     }
 
@@ -402,7 +747,37 @@ class MockingjayJsBridge(
         ).ok
     }
 
-    /* --- Real SM7125 Quick Charger (qpnp-smb5) --- */
+    @JavascriptInterface
+    fun installEmbeddedZygisk() {
+        ioPool.execute {
+            val title = "Pasang ReZygisk Bawaan (Offline)"
+            val tmp = File(context.cacheDir, "embedded-rezygisk-${System.currentTimeMillis()}.zip")
+            evalConsoleStart(title)
+            try {
+                evalConsoleLine("[1/3] Mengekstrak paket ReZygisk v1.0.0 dari APK (tanpa internet)...")
+                context.assets.open("modules/ReZygisk-v1.0.0-release.zip").use { input ->
+                    tmp.outputStream().use { out -> input.copyTo(out) }
+                }
+                evalConsoleLine("[2/3] Memasang via ksud (${tmp.length() / 1024} KB)...")
+                val ksud = RootShell.findKsud(context) ?: "/data/adb/ksud"
+                val r = RootShell.execRootStreaming(
+                    "${RootShell.shQuote(ksud)} module install ${RootShell.shQuote(tmp.absolutePath)}",
+                    90,
+                    globalMnt = true,
+                    onLine = { evalConsoleLine(it) },
+                )
+                evalConsoleLine(if (r.ok) "[3/3] Selesai! Reboot perangkat untuk mengaktifkan injeksi Zygisk." else "[3/3] Pemasangan selesai dengan kode ${r.exitCode}.")
+                evalConsoleDone(title, r.ok, canReboot = true)
+            } catch (t: Throwable) {
+                evalConsoleLine("[ERR] ${t.message ?: "Gagal mengekstrak aset ReZygisk"}")
+                evalConsoleDone(title, false, canReboot = false)
+            } finally {
+                tmp.delete()
+            }
+        }
+    }
+
+    /* --- Real SM7125 Quick Charger (qpnp-smb5 + smb1398) & Live Monitor --- */
     @JavascriptInterface
     fun applyFastCharge(jsonStr: String): String {
         return try {
@@ -428,6 +803,29 @@ class MockingjayJsBridge(
     }
 
     @JavascriptInterface
+    fun getLiveChargeTelemetryJson(): String {
+        val tel = getBatteryTelemetry(useRootSysfs = true)
+        return JSONObject()
+            .put("batteryTempC", tel.tempC)
+            .put("batteryTempFloat", String.format(Locale.US, "%.1f", tel.tempFloat).toDouble())
+            .put("chargingWatt", tel.watt)
+            .put("chargingWattFloat", String.format(Locale.US, "%.1f", tel.wattFloat).toDouble())
+            .put("isCharging", tel.charging)
+            .put("batteryPct", tel.pct)
+            .put("fccMa", tel.fccMa)
+            .put("currMa", tel.currMa)
+            .put("battVoltMv", tel.battVoltMv)
+            .put("vbusMv", tel.vbusMv)
+            .put("realType", tel.realType)
+            .put("chargeType", tel.chargeType)
+            .put("statusLabel", tel.statusLabel)
+            .put("thermalLevel", tel.thermalLevel)
+            .put("cycleCount", tel.cycleCount)
+            .put("chargingEnabled", tel.chargingEnabled)
+            .toString()
+    }
+
+    @JavascriptInterface
     fun getAppsJson(): String {
         val pm = context.packageManager
         val arr = JSONArray()
@@ -439,6 +837,7 @@ class MockingjayJsBridge(
             val prof = if (Natives.loaded) runCatching { Natives.getAppProfile(app.packageName, app.uid) }.getOrNull() else null
             val allowSu = prof?.allowSu == true
             val hidden = prof != null && !allowSu && prof.umountModules
+            val isBank = isBankingApp(app)
             val rule = when {
                 allowSu -> "Akses Penuh"
                 hidden -> "Sembunyikan Total"
@@ -451,6 +850,7 @@ class MockingjayJsBridge(
             item.put("sub", app.packageName)
             item.put("root", allowSu)
             item.put("hidden", hidden)
+            item.put("isBank", isBank)
             item.put("rule", rule)
             arr.put(item)
         }
@@ -497,15 +897,20 @@ class MockingjayJsBridge(
 
     @JavascriptInterface
     fun getTelemetryJson(): String {
-        val tel = getBatteryTelemetry()
-        val o = JSONObject()
-        o.put("batteryTempC", tel.tempC)
-        o.put("chargingWatt", tel.watt)
-        o.put("isCharging", tel.charging)
-        o.put("batteryPct", tel.pct)
-        o.put("fccMa", tel.fccMa)
-        o.put("chargingEnabled", tel.chargingEnabled)
-        return o.toString()
+        val tel = getBatteryTelemetry(useRootSysfs = false)
+        return JSONObject()
+            .put("batteryTempC", tel.tempC)
+            .put("batteryTempFloat", String.format(Locale.US, "%.1f", tel.tempFloat).toDouble())
+            .put("chargingWatt", tel.watt)
+            .put("chargingWattFloat", String.format(Locale.US, "%.1f", tel.wattFloat).toDouble())
+            .put("isCharging", tel.charging)
+            .put("batteryPct", tel.pct)
+            .put("fccMa", tel.fccMa)
+            .put("currMa", tel.currMa)
+            .put("battVoltMv", tel.battVoltMv)
+            .put("realType", tel.realType)
+            .put("chargingEnabled", tel.chargingEnabled)
+            .toString()
     }
 
     @JavascriptInterface
@@ -573,12 +978,22 @@ class MockingjayJsBridge(
     }
 
     @JavascriptInterface
-    fun runModuleAction(id: String): String {
-        val safeId = id.replace(Regex("[^a-zA-Z0-9._-]"), "")
-        val ksud = RootShell.findKsud(context) ?: "/data/adb/ksud"
-        val r = RootShell.execRoot("${RootShell.shQuote(ksud)} module action ${RootShell.shQuote(safeId)}", 60, globalMnt = true)
-        return (r.stdout + if (r.stderr.isNotEmpty()) "\n" + r.stderr else "").ifEmpty {
-            if (r.ok) "Aksi modul selesai." else "Modul tidak memiliki skrip action.sh."
+    fun runModuleActionAsync(id: String, title: String) {
+        ioPool.execute {
+            val safeId = id.replace(Regex("[^a-zA-Z0-9._-]"), "")
+            val label = title.ifEmpty { safeId }
+            evalConsoleStart("Aksi: $label")
+            val ksud = RootShell.findKsud(context) ?: "/data/adb/ksud"
+            val r = RootShell.execRootStreaming(
+                "${RootShell.shQuote(ksud)} module action ${RootShell.shQuote(safeId)}",
+                90,
+                globalMnt = true,
+                onLine = { evalConsoleLine(it) },
+            )
+            if (r.stdout.isEmpty()) {
+                evalConsoleLine(if (r.ok) "Aksi modul selesai." else "Modul tidak memiliki skrip action.sh.")
+            }
+            evalConsoleDone("Aksi: $label", r.ok, canReboot = false)
         }
     }
 
@@ -588,28 +1003,31 @@ class MockingjayJsBridge(
     }
 
     fun installModuleZipUri(uri: Uri) {
-        Thread {
+        ioPool.execute {
+            val title = "Pasang ZIP Modul"
             val tmp = File(context.cacheDir, "module-install-${System.currentTimeMillis()}.zip")
+            evalConsoleStart(title)
             try {
+                evalConsoleLine("Membaca arsip ZIP dari penyimpanan...")
                 context.contentResolver.openInputStream(uri)?.use { input ->
                     tmp.outputStream().use { out -> input.copyTo(out) }
                 } ?: throw IllegalStateException("Gagal membaca file ZIP")
+                evalConsoleLine("Memasang ${tmp.length() / 1024} KB via ksud...")
                 val ksud = RootShell.findKsud(context) ?: "/data/adb/ksud"
-                val r = RootShell.execRoot(
+                val r = RootShell.execRootStreaming(
                     "${RootShell.shQuote(ksud)} module install ${RootShell.shQuote(tmp.absolutePath)}",
-                    90,
+                    120,
                     globalMnt = true,
+                    onLine = { evalConsoleLine(it) },
                 )
-                val msg = (r.stdout + "\n" + r.stderr).trim().ifEmpty { if (r.ok) "Selesai dipasang." else "Gagal memasang." }
-                val escaped = JSONObject.quote(msg)
-                onEvalJs("window.onNativeModuleLog && window.onNativeModuleLog('Pasang Modul', $escaped, ${r.ok})")
+                evalConsoleDone(title, r.ok, canReboot = r.ok)
             } catch (t: Throwable) {
-                val escaped = JSONObject.quote("Gagal: ${t.message}")
-                onEvalJs("window.onNativeModuleLog && window.onNativeModuleLog('Pasang Modul', $escaped, false)")
+                evalConsoleLine("[ERR] Gagal: ${t.message}")
+                evalConsoleDone(title, false, canReboot = false)
             } finally {
                 tmp.delete()
             }
-        }.start()
+        }
     }
 
     private fun resolveGithubZipAsset(repo: String): String? {
@@ -620,7 +1038,7 @@ class MockingjayJsBridge(
                 connectTimeout = 10000
                 readTimeout = 10000
                 instanceFollowRedirects = true
-                setRequestProperty("User-Agent", "SYNTHETICA-ReV/1.1")
+                setRequestProperty("User-Agent", "SYNTHETICA-ReV/1.2")
                 setRequestProperty("Accept", "application/vnd.github+json")
             }
             if (conn.responseCode !in 200..299) return null
@@ -632,9 +1050,7 @@ class MockingjayJsBridge(
                 val name = a.optString("name", "")
                 val dl = a.optString("browser_download_url", "")
                 if (name.endsWith(".zip", ignoreCase = true) && dl.startsWith("https://")) {
-                    if (!name.contains("debug", ignoreCase = true)) {
-                        return dl
-                    }
+                    if (!name.contains("debug", ignoreCase = true)) return dl
                     if (fallback == null) fallback = dl
                 }
             }
@@ -646,22 +1062,25 @@ class MockingjayJsBridge(
 
     @JavascriptInterface
     fun installCatalogModule(hubId: String, repo: String, fallbackUrl: String, title: String) {
-        Thread {
+        ioPool.execute {
             val tmp = File(context.cacheDir, "hub-${System.currentTimeMillis()}.zip")
+            evalConsoleStart(title)
             try {
                 onEvalJs("window.onHubProgress && window.onHubProgress(${JSONObject.quote(hubId)}, 8, 'Mencari rilis terbaru...')")
+                evalConsoleLine("[1/3] Mencari rilis terbaru dari $repo...")
                 val resolved = resolveGithubZipAsset(repo)
                 val targetUrl = resolved ?: fallbackUrl
                 if (!targetUrl.startsWith("https://")) throw IllegalArgumentException("Tautan unduhan tidak valid")
+                evalConsoleLine("URL: $targetUrl")
 
                 val conn = (URL(targetUrl).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 15000
                     readTimeout = 60000
                     instanceFollowRedirects = true
-                    setRequestProperty("User-Agent", "SYNTHETICA-ReV/1.1")
+                    setRequestProperty("User-Agent", "SYNTHETICA-ReV/1.2")
                 }
                 if (conn.responseCode !in 200..299) {
-                    throw IllegalStateException("HTTP ${conn.responseCode} saat mengunduh $targetUrl")
+                    throw IllegalStateException("HTTP ${conn.responseCode} saat mengunduh")
                 }
                 val totalLen = conn.contentLengthLong
                 var downloaded = 0L
@@ -682,78 +1101,140 @@ class MockingjayJsBridge(
                         }
                     }
                 }
-
-                if (tmp.length() < 256) throw IllegalStateException("File unduhan terlalu kecil (${tmp.length()} byte)")
+                evalConsoleLine("[2/3] Unduhan selesai (${tmp.length() / 1024} KB). Memverifikasi ZIP...")
+                if (tmp.length() < 256) throw IllegalStateException("File unduhan terlalu kecil")
                 val magic = ByteArray(4)
                 tmp.inputStream().use { it.read(magic) }
                 val isZip = magic[0] == 0x50.toByte() && magic[1] == 0x4B.toByte() && magic[2] == 0x03.toByte() && magic[3] == 0x04.toByte()
-                if (!isZip) throw IllegalStateException("File unduhan bukan arsip ZIP modul yang valid")
+                if (!isZip) throw IllegalStateException("File unduhan bukan ZIP modul valid")
 
                 onEvalJs("window.onHubProgress && window.onHubProgress(${JSONObject.quote(hubId)}, 90, 'Memasang via ksud...')")
+                evalConsoleLine("[3/3] Memasang via ksud (log langsung)...")
                 val ksud = RootShell.findKsud(context) ?: "/data/adb/ksud"
-                val r = RootShell.execRoot(
+                val r = RootShell.execRootStreaming(
                     "${RootShell.shQuote(ksud)} module install ${RootShell.shQuote(tmp.absolutePath)}",
                     120,
                     globalMnt = true,
+                    onLine = { evalConsoleLine(it) },
                 )
-                val msg = (r.stdout + "\n" + r.stderr).trim()
-                    .ifEmpty { if (r.ok) "Modul $title berhasil dipasang. Reboot untuk mengaktifkan." else "Instalasi gagal." }
-                onEvalJs("window.onHubFinished && window.onHubFinished(${JSONObject.quote(hubId)}, ${JSONObject.quote(title)}, ${JSONObject.quote(msg)}, ${r.ok})")
+                onEvalJs("window.onHubFinished && window.onHubFinished(${JSONObject.quote(hubId)}, ${JSONObject.quote(title)}, ${r.ok})")
+                evalConsoleDone(title, r.ok, canReboot = r.ok)
             } catch (t: Throwable) {
-                onEvalJs("window.onHubFinished && window.onHubFinished(${JSONObject.quote(hubId)}, ${JSONObject.quote(title)}, ${JSONObject.quote("Gagal: " + (t.message ?: "kesalahan jaringan"))}, false)")
+                evalConsoleLine("[ERR] ${t.message ?: "kesalahan jaringan"}")
+                onEvalJs("window.onHubFinished && window.onHubFinished(${JSONObject.quote(hubId)}, ${JSONObject.quote(title)}, false)")
+                evalConsoleDone(title, false, canReboot = false)
             } finally {
                 tmp.delete()
             }
-        }.start()
+        }
     }
 
     @JavascriptInterface
     fun installModuleFromUrl(urlStr: String) {
-        Thread {
+        ioPool.execute {
+            val title = "Impor Modul HTTPS"
             val tmp = File(context.cacheDir, "module-dl-${System.currentTimeMillis()}.zip")
+            evalConsoleStart(title)
             try {
                 if (!urlStr.startsWith("https://")) throw IllegalArgumentException("Hanya tautan HTTPS yang diizinkan")
+                evalConsoleLine("Mengunduh $urlStr ...")
                 val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 15000
                     readTimeout = 60000
                     instanceFollowRedirects = true
-                    setRequestProperty("User-Agent", "SYNTHETICA-ReV/1.1")
+                    setRequestProperty("User-Agent", "SYNTHETICA-ReV/1.2")
                 }
-                if (conn.responseCode !in 200..299) {
-                    throw IllegalStateException("HTTP ${conn.responseCode}")
-                }
-                conn.inputStream.use { input ->
-                    tmp.outputStream().use { out -> input.copyTo(out) }
-                }
-                if (tmp.length() < 256) throw IllegalStateException("File unduhan terlalu kecil")
+                if (conn.responseCode !in 200..299) throw IllegalStateException("HTTP ${conn.responseCode}")
+                conn.inputStream.use { input -> tmp.outputStream().use { out -> input.copyTo(out) } }
+                evalConsoleLine("Memasang ${tmp.length() / 1024} KB via ksud...")
                 val ksud = RootShell.findKsud(context) ?: "/data/adb/ksud"
-                val r = RootShell.execRoot(
+                val r = RootShell.execRootStreaming(
                     "${RootShell.shQuote(ksud)} module install ${RootShell.shQuote(tmp.absolutePath)}",
                     120,
                     globalMnt = true,
+                    onLine = { evalConsoleLine(it) },
                 )
-                val msg = (r.stdout + "\n" + r.stderr).trim().ifEmpty { if (r.ok) "Modul berhasil dipasang." else "Instalasi gagal." }
-                onEvalJs("window.onNativeModuleLog && window.onNativeModuleLog('Unduh Modul', ${JSONObject.quote(msg)}, ${r.ok})")
+                evalConsoleDone(title, r.ok, canReboot = r.ok)
             } catch (t: Throwable) {
-                onEvalJs("window.onNativeModuleLog && window.onNativeModuleLog('Unduh Modul', ${JSONObject.quote("Gagal: " + (t.message ?: ""))}, false)")
+                evalConsoleLine("[ERR] Gagal: ${t.message ?: ""}")
+                evalConsoleDone(title, false, canReboot = false)
             } finally {
                 tmp.delete()
             }
-        }.start()
+        }
     }
 
+    /* --- Fixed Boot Security Check (reads UID 2000 spoofed /proc/cmdline + ro.boot.* props) --- */
     @JavascriptInterface
     fun verifyBootSecurityJson(): String {
-        val cmdline = readFirstLine("/proc/cmdline")
-        val green = cmdline.contains("androidboot.verifiedbootstate=green")
-        val locked = cmdline.contains("androidboot.flash.locked=1")
-        val vbmeta = cmdline.contains("androidboot.vbmeta.device_state=locked")
-        val o = JSONObject()
-        o.put("verifiedGreen", green)
-        o.put("flashLocked", locked)
-        o.put("vbmetaLocked", vbmeta)
-        o.put("cmdlineOk", green && locked && vbmeta)
-        return o.toString()
+        val r = RootShell.execRoot(
+            "CMD=\$(su 2000 -c 'cat /proc/cmdline' 2>/dev/null || cat /proc/cmdline 2>/dev/null || true); " +
+                "echo \"CMD|\$CMD\"; " +
+                "echo \"VBS|\$(getprop ro.boot.verifiedbootstate)\"; " +
+                "echo \"FLK|\$(getprop ro.boot.flash.locked)\"; " +
+                "echo \"VBM|\$(getprop ro.boot.vbmeta.device_state)\"",
+            6,
+        )
+        var cmdline = ""
+        var vbs = ""
+        var flk = ""
+        var vbm = ""
+        for (ln in r.stdout.lines()) {
+            when {
+                ln.startsWith("CMD|") -> cmdline = ln.removePrefix("CMD|")
+                ln.startsWith("VBS|") -> vbs = ln.removePrefix("VBS|").trim()
+                ln.startsWith("FLK|") -> flk = ln.removePrefix("FLK|").trim()
+                ln.startsWith("VBM|") -> vbm = ln.removePrefix("VBM|").trim()
+            }
+        }
+        // Self-heal ro.boot.* props if still showing unlocked
+        if (vbs != "green" || flk != "1" || vbm != "locked") {
+            ensureBootLockedPropsShell(context)
+            val r2 = RootShell.execRoot(
+                "echo \"VBS|\$(getprop ro.boot.verifiedbootstate)\"; " +
+                    "echo \"FLK|\$(getprop ro.boot.flash.locked)\"; " +
+                    "echo \"VBM|\$(getprop ro.boot.vbmeta.device_state)\"",
+                5,
+            )
+            for (ln in r2.stdout.lines()) {
+                when {
+                    ln.startsWith("VBS|") -> vbs = ln.removePrefix("VBS|").trim()
+                    ln.startsWith("FLK|") -> flk = ln.removePrefix("FLK|").trim()
+                    ln.startsWith("VBM|") -> vbm = ln.removePrefix("VBM|").trim()
+                }
+            }
+        }
+
+        val greenCmd = cmdline.contains("androidboot.verifiedbootstate=green")
+        val lockedCmd = cmdline.contains("androidboot.flash.locked=1")
+        val vbmetaCmd = cmdline.contains("androidboot.vbmeta.device_state=locked")
+        val green = greenCmd || vbs == "green"
+        val locked = lockedCmd || flk == "1"
+        val vbmeta = vbmetaCmd || vbm == "locked"
+        return JSONObject()
+            .put("verifiedGreen", green)
+            .put("flashLocked", locked)
+            .put("vbmetaLocked", vbmeta)
+            .put("cmdlineOk", greenCmd && lockedCmd && vbmetaCmd)
+            .put("propVbs", vbs)
+            .put("propFlk", flk)
+            .put("propVbm", vbm)
+            .toString()
+    }
+
+    /* --- System Power / Reboot Shortcuts --- */
+    @JavascriptInterface
+    fun systemPowerAction(mode: String): String {
+        val cmd = when (mode) {
+            "reboot" -> "sync; svc power reboot || /system/bin/reboot"
+            "soft_reboot" -> "sync; setprop ctl.restart zygote || killall zygote64 zygote"
+            "recovery" -> "sync; svc power reboot recovery || /system/bin/reboot recovery"
+            "bootloader" -> "sync; svc power reboot bootloader || /system/bin/reboot bootloader"
+            "shutdown" -> "sync; svc power shutdown || /system/bin/reboot -p"
+            else -> return JSONObject().put("ok", false).put("error", "unknown_mode").toString()
+        }
+        val r = RootShell.execRoot(cmd, 8)
+        return JSONObject().put("ok", r.ok).put("mode", mode).toString()
     }
 
     /* --- Network: Systemless Hosts (AdAway Compatible), Private DNS, & VPN Stealth --- */
@@ -811,7 +1292,7 @@ class MockingjayJsBridge(
 
     @JavascriptInterface
     fun toggleSystemlessHosts(enabled: Boolean) {
-        Thread {
+        ioPool.execute {
             val tool = RootShell.findSusfsTool(context)
             val modDir = "/data/adb/modules/mockingjay-hosts"
             if (!enabled) {
@@ -821,7 +1302,7 @@ class MockingjayJsBridge(
                 }
                 val r = RootShell.execRoot(cmd, 15, globalMnt = true)
                 onEvalJs("window.onHostsResult && window.onHostsResult(${r.ok}, 0, ${JSONObject.quote(if (r.ok) "Blokir iklan systemless hosts dimatikan." else "Gagal: ${r.stderr}")})")
-                return@Thread
+                return@execute
             }
 
             val tmp = File(context.cacheDir, "mj-hosts-${System.currentTimeMillis()}.txt")
@@ -830,7 +1311,7 @@ class MockingjayJsBridge(
                     connectTimeout = 15000
                     readTimeout = 45000
                     instanceFollowRedirects = true
-                    setRequestProperty("User-Agent", "SYNTHETICA-ReV/1.1")
+                    setRequestProperty("User-Agent", "SYNTHETICA-ReV/1.2")
                 }
                 if (conn.responseCode !in 200..299) {
                     throw IllegalStateException("HTTP ${conn.responseCode} saat mengunduh daftar hosts")
@@ -854,8 +1335,8 @@ class MockingjayJsBridge(
                     append("cat > $modDir/module.prop <<'EOF'\n")
                     append("id=mockingjay-hosts\n")
                     append("name=Mockingjay Systemless Hosts (AdAway Compatible)\n")
-                    append("version=v1.1\n")
-                    append("versionCode=11\n")
+                    append("version=v1.2\n")
+                    append("versionCode=12\n")
                     append("author=SYNTHETICA ReV\n")
                     append("description=Pemblokir iklan systemless hosts (StevenBlack) dengan injeksi instan NoMount.\n")
                     append("EOF\n")
@@ -878,7 +1359,7 @@ class MockingjayJsBridge(
             } finally {
                 tmp.delete()
             }
-        }.start()
+        }
     }
 
     @JavascriptInterface
@@ -988,11 +1469,112 @@ class MockingjayJsBridge(
 
     companion object {
         const val PREFS_NAME = "mockingjay_rev_prefs"
-        const val SPOOF_515_RELEASE = "5.15.180-android14-11-mockingjay"
-        const val SPOOF_515_VERSION = "#1 SMP PREEMPT Tue Dec 29 00:00:00 UTC 2026"
+        const val SPOOF_515_RELEASE = "5.15.207-mockingjay-1.2"
+        const val SPOOF_515_VERSION = "#1 SMP PREEMPT Wed Dec 30 00:00:00 UTC 2026"
+
+        private val BANKING_EXACT_OR_PREFIX = listOf(
+            "com.bca", "id.co.bcadigital", "id.bmri.livin", "id.co.bankmandiri",
+            "id.co.bri.brimo", "id.co.bri", "id.bni", "src.com.bni", "id.co.bni",
+            "id.co.seabank", "com.jago", "com.btpn.dc", "id.co.cimbniaga",
+            "id.co.bankbsi", "id.bsi", "net.bankbsi", "com.permata",
+            "id.co.bankdanamon", "com.danamon", "id.co.maybank", "com.btn",
+            "id.allobank", "com.neobank", "id.co.superbank", "com.linebank",
+            "id.dana", "ovo.id", "com.gojek", "com.shopeepay", "com.shopee.id",
+            "com.telkom.mwallet", "com.kredivo", "io.silvrr", "com.akulaku",
+            "com.grabtaxi", "com.tokopedia", "com.google.android.apps.walletnfcrel",
+            "com.paypal", "com.revolut", "com.wise", "com.binance",
+        )
+
+        fun isBankingApp(app: ApplicationInfo): Boolean {
+            val pkg = app.packageName.lowercase(Locale.ROOT)
+            if (BANKING_EXACT_OR_PREFIX.any { pkg == it || pkg.startsWith("$it.") || pkg.startsWith(it) }) {
+                return true
+            }
+            return pkg.contains("mbanking") || pkg.contains("ewallet") || pkg.contains("bank")
+        }
+
+        fun ensureBootLockedPropsShell(context: Context) {
+            val ksud = RootShell.findKsud(context) ?: "/data/adb/ksud"
+            val qk = RootShell.shQuote(ksud)
+            RootShell.execRoot(
+                "$qk resetprop -n ro.boot.verifiedbootstate green 2>/dev/null || true; " +
+                    "$qk resetprop -n ro.boot.flash.locked 1 2>/dev/null || true; " +
+                    "$qk resetprop -n ro.boot.vbmeta.device_state locked 2>/dev/null || true; " +
+                    "$qk resetprop -n ro.boot.veritymode enforcing 2>/dev/null || true; " +
+                    "$qk resetprop -n ro.boot.warranty_bit 0 2>/dev/null || true; " +
+                    "$qk resetprop -n ro.build.tags release-keys 2>/dev/null || true; " +
+                    "$qk resetprop -n ro.build.type user 2>/dev/null || true; " +
+                    "$qk resetprop -n ro.debuggable 0 2>/dev/null || true; " +
+                    "$qk resetprop -n ro.secure 1 2>/dev/null || true",
+                8,
+            )
+        }
+
+        fun applyBankingShieldShell(context: Context): Pair<Int, Int> {
+            val tool = RootShell.findSusfsTool(context)
+            var protectedApps = 0
+            var hiddenPaths = 0
+
+            if (Natives.loaded) {
+                runCatching {
+                    Natives.setDefaultUmountModules(true)
+                    Natives.setKernelUmountEnabled(true)
+                    Natives.setAvcSpoofEnabled(true)
+                }
+                val pm = context.packageManager
+                val pkgs = pm.getInstalledApplications(PackageManager.GET_META_DATA)
+                    .filter { it.packageName != context.packageName && (it.flags and ApplicationInfo.FLAG_SYSTEM) == 0 }
+                val nmCmds = mutableListOf<String>()
+                for (app in pkgs) {
+                    if (isBankingApp(app)) {
+                        val prof = Natives.Profile(
+                            name = app.packageName,
+                            currentUid = app.uid,
+                            allowSu = false,
+                            nonRootUseDefault = false,
+                            umountModules = true,
+                        )
+                        if (runCatching { Natives.setAppProfile(prof) }.getOrDefault(false)) {
+                            protectedApps++
+                            if (tool != null) {
+                                nmCmds.add("${RootShell.shQuote(tool)} nm_block_uid ${app.uid} >/dev/null 2>&1 || true")
+                            }
+                        }
+                    }
+                }
+                if (nmCmds.isNotEmpty()) {
+                    RootShell.execRoot(nmCmds.joinToString("; "), 15, globalMnt = true)
+                }
+            }
+
+            if (tool != null) {
+                val qt = RootShell.shQuote(tool)
+                val paths = mutableListOf(
+                    "/data/adb", "/data/adb/ksu", "/data/adb/modules", "/data/adb/rezygisk",
+                    "/data/local/tmp/susfs", "/system/bin/su", "/vendor/bin/su",
+                    "/sdcard/TWRP", "/sdcard/Fox", "/sdcard/OrangeFox",
+                    "/sdcard/Mockingjay", "/sdcard/Mockingjay-logs",
+                    "/system/addon.d", "/system/bin/install-recovery.sh",
+                    "/vendor/bin/install-recovery.sh",
+                )
+                File(context.applicationInfo.sourceDir).parentFile?.absolutePath?.let { paths.add(it) }
+                paths.add("/data/data/${context.packageName}")
+                val cmd = buildString {
+                    append("$qt hide_mounts 1 2>/dev/null || true; ")
+                    append("$qt avc_spoof 1 2>/dev/null || true; ")
+                    append("$qt priority_filter 1 2>/dev/null || true; ")
+                    for (p in paths) {
+                        append("$qt add_sus_path ${RootShell.shQuote(p)} 2>/dev/null || true; ")
+                    }
+                }
+                RootShell.execRoot(cmd, 12)
+                hiddenPaths = paths.size
+            }
+            return Pair(protectedApps, hiddenPaths)
+        }
 
         fun applyFastChargeShell(on: Boolean, watt: Int, limit: Int, thermal: Boolean, direct: Boolean): String {
-            // Honest SM7125 (qpnp-smb5) charging current ceiling: 33W / 6000mA FCC
+            // Honest SM7125 (qpnp-smb5 + smb1398) charging ceiling: 33W / 6000mA FCC
             val fccUa = when {
                 !on -> 2000000
                 watt <= 12 -> 2000000
@@ -1000,9 +1582,16 @@ class MockingjayJsBridge(
                 watt <= 27 -> 4800000
                 else -> 6000000
             }
+            val usbMaxUa = when {
+                !on -> 1500000
+                watt <= 12 -> 1500000
+                watt <= 18 -> 2000000
+                else -> 3000000
+            }
             val fcMode = if (on && watt >= 18) "1" else "0"
             val chgEn = if (direct) "0" else "1"
-            val needDaemon = !direct && (limit < 100 || thermal)
+            val stepEn = if (on && watt >= 27) "0" else "1"
+            val needDaemon = !direct && (limit < 100 || thermal || (on && watt >= 27))
             val resumePct = (limit - 3).coerceAtLeast(60)
             val dir = "/data/adb/mockingjay"
             val pidFile = "$dir/charge-guard.pid"
@@ -1015,6 +1604,7 @@ class MockingjayJsBridge(
                     "RESUME=$resumePct\n" +
                     "THERMAL=${if (thermal) 1 else 0}\n" +
                     "TARGET_FCC=$fccUa\n" +
+                    "TARGET_USB=$usbMaxUa\n" +
                     "STOPPED=0\n" +
                     "while true; do\n" +
                     "  CAP=\$(cat /sys/class/power_supply/battery/capacity 2>/dev/null || echo 50)\n" +
@@ -1028,33 +1618,48 @@ class MockingjayJsBridge(
                     "      STOPPED=0\n" +
                     "    fi\n" +
                     "  fi\n" +
-                    "  if [ \"\$THERMAL\" -eq 1 ] && [ \"\$STOPPED\" -eq 0 ]; then\n" +
-                    "    if [ \"\$TEMP\" -ge 430 ]; then\n" +
+                    "  if [ \"\$STOPPED\" -eq 0 ]; then\n" +
+                    "    if [ \"\$THERMAL\" -eq 1 ] && [ \"\$TEMP\" -ge 430 ]; then\n" +
+                    "      chmod 0644 /sys/class/power_supply/battery/system_temp_level 2>/dev/null || true\n" +
+                    "      echo 6 > /sys/class/power_supply/battery/system_temp_level 2>/dev/null || true\n" +
                     "      FCC=1800000\n" +
-                    "    elif [ \"\$TEMP\" -ge 405 ]; then\n" +
+                    "    elif [ \"\$THERMAL\" -eq 1 ] && [ \"\$TEMP\" -ge 405 ]; then\n" +
+                    "      chmod 0644 /sys/class/power_supply/battery/system_temp_level 2>/dev/null || true\n" +
+                    "      echo 2 > /sys/class/power_supply/battery/system_temp_level 2>/dev/null || true\n" +
                     "      FCC=3000000\n" +
-                    "    elif [ \"\$TEMP\" -lt 390 ]; then\n" +
+                    "    elif [ \"\$TEMP\" -lt 395 ]; then\n" +
+                    "      chmod 0644 /sys/class/power_supply/battery/system_temp_level 2>/dev/null || true\n" +
+                    "      echo 0 > /sys/class/power_supply/battery/system_temp_level 2>/dev/null || true\n" +
+                    "      chmod 0444 /sys/class/power_supply/battery/system_temp_level 2>/dev/null || true\n" +
                     "      FCC=\$TARGET_FCC\n" +
                     "    else\n" +
                     "      FCC=''\n" +
                     "    fi\n" +
                     "    if [ -n \"\$FCC\" ]; then\n" +
+                    "      echo 0 > /sys/class/power_supply/battery/parallel_disable 2>/dev/null || true\n" +
                     "      echo \$FCC > /sys/class/power_supply/main/force_main_fcc 2>/dev/null || true\n" +
                     "      echo \$FCC > /sys/class/power_supply/battery/constant_charge_current_max 2>/dev/null || true\n" +
+                    "      echo \$TARGET_USB > /sys/class/power_supply/usb/current_max 2>/dev/null || true\n" +
                     "    fi\n" +
                     "  fi\n" +
-                    "  sleep 15\n" +
+                    "  sleep 10\n" +
                     "done\n" +
                     "MJEOF\n" +
                     "chmod 0755 $scriptFile && nohup sh $scriptFile </dev/null >/dev/null 2>&1 & echo \$! > $pidFile"
             } else {
-                "rm -f $scriptFile"
+                "chmod 0644 /sys/class/power_supply/battery/system_temp_level 2>/dev/null || true; rm -f $scriptFile"
             }
 
             val cmd = "if [ -f $pidFile ]; then kill \$(cat $pidFile) 2>/dev/null || true; rm -f $pidFile; fi; " +
                 "echo 0 > /sys/class/power_supply/battery/input_suspend 2>/dev/null || true; " +
                 "echo $chgEn > /sys/class/power_supply/battery/charging_enabled 2>/dev/null || true; " +
+                "echo 0 > /sys/class/power_supply/battery/parallel_disable 2>/dev/null || true; " +
+                "echo $stepEn > /sys/class/power_supply/battery/step_charging_enabled 2>/dev/null || true; " +
+                "chmod 0644 /sys/class/power_supply/battery/system_temp_level 2>/dev/null || true; " +
+                "echo 0 > /sys/class/power_supply/battery/system_temp_level 2>/dev/null || true; " +
+                (if (on && watt >= 18) "chmod 0444 /sys/class/power_supply/battery/system_temp_level 2>/dev/null || true; " else "") +
                 "echo $fcMode > /sys/class/power_supply/usb/fastcharge_mode 2>/dev/null || true; " +
+                "echo $usbMaxUa > /sys/class/power_supply/usb/current_max 2>/dev/null || true; " +
                 "echo $fccUa > /sys/class/power_supply/main/force_main_fcc 2>/dev/null || true; " +
                 "chmod 0644 /sys/class/power_supply/battery/constant_charge_current_max 2>/dev/null || true; " +
                 "echo $fccUa > /sys/class/power_supply/battery/constant_charge_current_max 2>/dev/null || true; " +
@@ -1090,25 +1695,37 @@ class MockingjayJsBridge(
                 "fi; "
 
             val triple = when (preset) {
+                "Redmi Note 9 Pro (joyeuse)" -> Triple("Redmi Note 9 Pro", "Redmi", "Xiaomi")
                 "Pixel 9 Pro" -> Triple("Pixel 9 Pro", "google", "Google")
                 "Galaxy S25" -> Triple("SM-S931B", "samsung", "samsung")
                 "Xiaomi 15" -> Triple("24129PN74G", "Xiaomi", "Xiaomi")
                 else -> null
             }
+            val partitions = listOf("", "system.", "vendor.", "product.", "system_ext.", "odm.")
             val cmd = if (triple == null) {
-                "$saveOrig. $origFile 2>/dev/null || true; " +
-                    "[ -n \"\${ORIG_MODEL:-}\" ] && $qk resetprop -n ro.product.model \"\$ORIG_MODEL\" 2>/dev/null || true; " +
-                    "[ -n \"\${ORIG_BRAND:-}\" ] && $qk resetprop -n ro.product.brand \"\$ORIG_BRAND\" 2>/dev/null || true; " +
-                    "[ -n \"\${ORIG_MFR:-}\" ] && $qk resetprop -n ro.product.manufacturer \"\$ORIG_MFR\" 2>/dev/null || true; " +
-                    "getprop ro.product.model"
+                buildString {
+                    append("$saveOrig. $origFile 2>/dev/null || true; ")
+                    for (p in partitions) {
+                        append("[ -n \"\${ORIG_MODEL:-}\" ] && $qk resetprop -n ro.product.${p}model \"\$ORIG_MODEL\" 2>/dev/null || true; ")
+                        append("[ -n \"\${ORIG_BRAND:-}\" ] && $qk resetprop -n ro.product.${p}brand \"\$ORIG_BRAND\" 2>/dev/null || true; ")
+                        append("[ -n \"\${ORIG_MFR:-}\" ] && $qk resetprop -n ro.product.${p}manufacturer \"\$ORIG_MFR\" 2>/dev/null || true; ")
+                    }
+                    append("getprop ro.product.model")
+                }
             } else {
-                "$saveOrig" +
-                    "$qk resetprop -n ro.product.model ${RootShell.shQuote(triple.first)} 2>/dev/null; " +
-                    "$qk resetprop -n ro.product.brand ${RootShell.shQuote(triple.second)} 2>/dev/null; " +
-                    "$qk resetprop -n ro.product.manufacturer ${RootShell.shQuote(triple.third)} 2>/dev/null; " +
-                    "getprop ro.product.model"
+                buildString {
+                    append(saveOrig)
+                    for (p in partitions) {
+                        append("$qk resetprop -n ro.product.${p}model ${RootShell.shQuote(triple.first)} 2>/dev/null || true; ")
+                        append("$qk resetprop -n ro.product.${p}brand ${RootShell.shQuote(triple.second)} 2>/dev/null || true; ")
+                        append("$qk resetprop -n ro.product.${p}manufacturer ${RootShell.shQuote(triple.third)} 2>/dev/null || true; ")
+                    }
+                    append("$qk resetprop -n ro.build.type user 2>/dev/null || true; ")
+                    append("$qk resetprop -n ro.build.tags release-keys 2>/dev/null || true; ")
+                    append("getprop ro.product.model")
+                }
             }
-            val r = RootShell.execRoot(cmd, 10)
+            val r = RootShell.execRoot(cmd, 12)
             return if (r.ok && r.stdout.isNotEmpty()) "OK:${r.stdout.lines().last().trim()}" else "ERR:${r.stderr}"
         }
 
@@ -1135,7 +1752,6 @@ class MockingjayJsBridge(
             val r = RootShell.execRoot(cmd, 30, globalMnt = true)
             val injected = r.stdout.lines().lastOrNull()?.trim()?.toIntOrNull() ?: 0
 
-            // Also block all non-root "Sembunyikan Total" app UIDs in NoMount
             if (Natives.loaded) {
                 val pm = context.packageManager
                 val pkgs = pm.getInstalledApplications(PackageManager.GET_META_DATA)

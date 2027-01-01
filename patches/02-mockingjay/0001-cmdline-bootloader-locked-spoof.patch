@@ -1,8 +1,6 @@
-diff --git a/fs/proc/cmdline.c b/fs/proc/cmdline.c
-index 270e418..d36ec3d 100644
 --- a/fs/proc/cmdline.c
 +++ b/fs/proc/cmdline.c
-@@ -3,22 +3,134 @@
+@@ -3,22 +3,136 @@
  #include <linux/init.h>
  #include <linux/proc_fs.h>
  #include <linux/seq_file.h>
@@ -88,6 +86,8 @@ index 270e418..d36ec3d 100644
 +		} else if (tlen == strlen("androidboot.selinux=permissive") &&
 +			   strncmp(tok, "androidboot.selinux=permissive", tlen) == 0) {
 +			continue;
++		} else if (mj_match_prefix(tok, tlen, "mockingjay.")) {
++			continue;
 +		}
 +
 +		if (repl) {
@@ -139,7 +139,7 @@ index 270e418..d36ec3d 100644
  	return 0;
  }
  
-@@ -36,6 +148,15 @@ static const struct file_operations cmdline_proc_fops = {
+@@ -36,6 +150,15 @@
  
  static int __init proc_cmdline_init(void)
  {

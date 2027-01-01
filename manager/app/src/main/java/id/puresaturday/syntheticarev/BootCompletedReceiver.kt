@@ -33,17 +33,27 @@ class BootCompletedReceiver : BroadcastReceiver() {
                 }
             }
 
-            if (prefs.getBoolean("selinux_stealth", false)) {
-                if (Natives.loaded) {
-                    runCatching {
-                        Natives.setSelinuxHideEnabled(true)
-                        Natives.setAvcSpoofEnabled(true)
-                    }
+            // Auto-hide root/recovery/Manager paths and apply banking shield on boot
+            if (prefs.getBoolean("auto_bank_shield", true)) {
+                MockingjayJsBridge.applyBankingShieldShell(context)
+            }
+
+            // Always ensure ro.boot.* props match locked green state
+            MockingjayJsBridge.ensureBootLockedPropsShell(context)
+
+            if (prefs.getBoolean("strict_su_hide", false) && Natives.loaded) {
+                runCatching { Natives.setSuEnabled(false) }
+            }
+
+            if (prefs.getBoolean("selinux_stealth", false) && Natives.loaded) {
+                runCatching {
+                    Natives.setSelinuxHideEnabled(true)
+                    Natives.setAvcSpoofEnabled(true)
                 }
             }
 
-            val disguise = prefs.getString("device_disguise", "Asli (miatoll)") ?: "Asli (miatoll)"
-            if (disguise != "Asli (miatoll)") {
+            val disguise = prefs.getString("device_disguise", "Asli ROM") ?: "Asli ROM"
+            if (disguise != "Asli ROM" && disguise != "Asli (miatoll)") {
                 MockingjayJsBridge.applyDeviceDisguiseShell(context, disguise)
             }
 

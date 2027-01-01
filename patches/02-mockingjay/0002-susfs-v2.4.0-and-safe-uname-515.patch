@@ -1,8 +1,6 @@
-diff --git a/KernelSU-Next/kernel/supercall/supercall.c b/KernelSU-Next/kernel/supercall/supercall.c
-index 8341a6dfc..b5bcc8183 100644
 --- a/KernelSU-Next/kernel/supercall/supercall.c
 +++ b/KernelSU-Next/kernel/supercall/supercall.c
-@@ -222,6 +222,10 @@ int ksu_handle_sys_reboot(int magic1, int magic2, unsigned int cmd,
+@@ -222,6 +222,10 @@
              susfs_set_avc_log_spoofing(arg);
              return 0;
          }
@@ -13,8 +11,6 @@ index 8341a6dfc..b5bcc8183 100644
          if (cmd == CMD_SUSFS_SHOW_ENABLED_FEATURES) {
              susfs_get_enabled_features(arg);
              return 0;
-diff --git a/block/ioprio.c b/block/ioprio.c
-index 35bbbcae6..1ce0c5718 100644
 --- a/block/ioprio.c
 +++ b/block/ioprio.c
 @@ -28,6 +28,9 @@
@@ -27,7 +23,7 @@ index 35bbbcae6..1ce0c5718 100644
  #include <linux/syscalls.h>
  #include <linux/security.h>
  #include <linux/pid_namespace.h>
-@@ -100,8 +103,14 @@ SYSCALL_DEFINE3(ioprio_set, int, which, int, who, int, ioprio)
+@@ -100,8 +103,14 @@
  				p = current;
  			else
  				p = find_task_by_vpid(who);
@@ -43,7 +39,7 @@ index 35bbbcae6..1ce0c5718 100644
  			break;
  		case IOPRIO_WHO_PGRP:
  			if (!who)
-@@ -109,6 +118,11 @@ SYSCALL_DEFINE3(ioprio_set, int, which, int, who, int, ioprio)
+@@ -109,6 +118,11 @@
  			else
  				pgrp = find_vpid(who);
  			do_each_pid_thread(pgrp, PIDTYPE_PGID, p) {
@@ -55,7 +51,7 @@ index 35bbbcae6..1ce0c5718 100644
  				ret = set_task_ioprio(p, ioprio);
  				if (ret)
  					break;
-@@ -120,8 +134,14 @@ SYSCALL_DEFINE3(ioprio_set, int, which, int, who, int, ioprio)
+@@ -120,8 +134,14 @@
  				break;
  			if (!who)
  				user = current_user();
@@ -71,7 +67,7 @@ index 35bbbcae6..1ce0c5718 100644
  
  			if (!user)
  				break;
-@@ -188,8 +208,14 @@ SYSCALL_DEFINE2(ioprio_get, int, which, int, who)
+@@ -188,8 +208,14 @@
  				p = current;
  			else
  				p = find_task_by_vpid(who);
@@ -87,7 +83,7 @@ index 35bbbcae6..1ce0c5718 100644
  			break;
  		case IOPRIO_WHO_PGRP:
  			if (!who)
-@@ -198,6 +224,11 @@ SYSCALL_DEFINE2(ioprio_get, int, which, int, who)
+@@ -198,6 +224,11 @@
  				pgrp = find_vpid(who);
  			read_lock(&tasklist_lock);
  			do_each_pid_thread(pgrp, PIDTYPE_PGID, p) {
@@ -99,7 +95,7 @@ index 35bbbcae6..1ce0c5718 100644
  				tmpio = get_task_ioprio(p);
  				if (tmpio < 0)
  					continue;
-@@ -213,8 +244,14 @@ SYSCALL_DEFINE2(ioprio_get, int, which, int, who)
+@@ -213,8 +244,14 @@
  			uid = make_kuid(current_user_ns(), who);
  			if (!who)
  				user = current_user();
@@ -115,11 +111,39 @@ index 35bbbcae6..1ce0c5718 100644
  
  			if (!user)
  				break;
-diff --git a/fs/susfs.c b/fs/susfs.c
-index f87985730..bfb9d3c5f 100644
+--- a/fs/proc/version.c
++++ b/fs/proc/version.c
+@@ -4,13 +4,26 @@
+ #include <linux/kernel.h>
+ #include <linux/proc_fs.h>
+ #include <linux/seq_file.h>
++#include <linux/sched.h>
++#include <linux/string.h>
+ #include <linux/utsname.h>
+ 
++extern bool mockingjay_bpf_515;
++
+ static int version_proc_show(struct seq_file *m, void *v)
+ {
++	const char *rel = utsname()->release;
++	char rel_buf[__NEW_UTS_LEN + 1];
++
++	if (mockingjay_bpf_515 &&
++	    !(current->group_leader && strstr(current->group_leader->comm, "gms.unstable")) &&
++	    strncmp(rel, "4.14.", 5) == 0) {
++		snprintf(rel_buf, sizeof(rel_buf), "5.15.207%s", CONFIG_LOCALVERSION);
++		rel = rel_buf;
++	}
+ 	seq_printf(m, linux_proc_banner,
+ 		utsname()->sysname,
+-		utsname()->release,
++		rel,
+ 		utsname()->version);
+ 	return 0;
+ }
 --- a/fs/susfs.c
 +++ b/fs/susfs.c
-@@ -767,12 +767,31 @@ void susfs_set_uname(void __user **user_info) {
+@@ -767,12 +767,31 @@
  
  void susfs_spoof_uname(struct new_utsname* tmp) {
  	unsigned seq;
@@ -153,7 +177,7 @@ index f87985730..bfb9d3c5f 100644
  }
  #endif // #ifdef CONFIG_KSU_SUSFS_SPOOF_UNAME
  
-@@ -1203,6 +1222,33 @@ void susfs_add_sus_map(void __user **user_info) {
+@@ -1203,6 +1222,33 @@
  }
  #endif // #ifdef CONFIG_KSU_SUSFS_SUS_MAP
  
@@ -187,7 +211,7 @@ index f87985730..bfb9d3c5f 100644
  /* susfs avc log spoofing */
  DEFINE_STATIC_KEY_FALSE(susfs_is_avc_log_spoofing_enabled);
  
-@@ -1305,6 +1351,9 @@ void susfs_get_enabled_features(void __user **user_info) {
+@@ -1305,6 +1351,9 @@
  	if (info->err) goto out_copy_to_user;
  	buf_ptr = info->enabled_features + copied_size;
  #endif
@@ -197,8 +221,6 @@ index f87985730..bfb9d3c5f 100644
  
  	info->err = 0;
  out_copy_to_user:
-diff --git a/include/linux/susfs.h b/include/linux/susfs.h
-index 125ec8faa..eb9a69f29 100644
 --- a/include/linux/susfs.h
 +++ b/include/linux/susfs.h
 @@ -9,7 +9,7 @@
@@ -210,7 +232,7 @@ index 125ec8faa..eb9a69f29 100644
  #if LINUX_VERSION_CODE < KERNEL_VERSION(5,0,0)
  #define SUSFS_VARIANT "NON-GKI"
  #else
-@@ -165,6 +165,12 @@ struct st_susfs_avc_log_spoofing {
+@@ -165,6 +165,12 @@
  	int                                     err;
  };
  
@@ -223,7 +245,7 @@ index 125ec8faa..eb9a69f29 100644
  /* get enabled features */
  struct st_susfs_enabled_features {
  	char                                    enabled_features[SUSFS_ENABLED_FEATURES_SIZE];
-@@ -230,6 +236,8 @@ void susfs_add_sus_map(void __user **user_info);
+@@ -230,6 +236,8 @@
  #endif
  
  void susfs_set_avc_log_spoofing(void __user **user_info);
@@ -232,8 +254,6 @@ index 125ec8faa..eb9a69f29 100644
  
  void susfs_get_enabled_features(void __user **user_info);
  void susfs_show_variant(void __user **user_info);
-diff --git a/include/linux/susfs_def.h b/include/linux/susfs_def.h
-index ceadf45f8..ec9941089 100644
 --- a/include/linux/susfs_def.h
 +++ b/include/linux/susfs_def.h
 @@ -45,6 +45,7 @@
@@ -244,8 +264,6 @@ index ceadf45f8..ec9941089 100644
  
  #define SUSFS_MAX_LEN_PATHNAME 256 // 256 should address many paths already unless you are doing some strange experimental stuff, then set your own desired length
  #define SUSFS_FAKE_CMDLINE_OR_BOOTCONFIG_SIZE 8192 // 8192 is enough I guess
-diff --git a/kernel/sys.c b/kernel/sys.c
-index 8931f7d42..abfc46bb7 100644
 --- a/kernel/sys.c
 +++ b/kernel/sys.c
 @@ -49,6 +49,9 @@
@@ -258,7 +276,7 @@ index 8931f7d42..abfc46bb7 100644
  #include <linux/binfmts.h>
  
  #include <linux/sched.h>
-@@ -217,8 +220,14 @@ SYSCALL_DEFINE3(setpriority, int, which, int, who, int, niceval)
+@@ -217,8 +220,14 @@
  			p = find_task_by_vpid(who);
  		else
  			p = current;
@@ -274,7 +292,7 @@ index 8931f7d42..abfc46bb7 100644
  		break;
  	case PRIO_PGRP:
  		if (who)
-@@ -226,6 +235,11 @@ SYSCALL_DEFINE3(setpriority, int, which, int, who, int, niceval)
+@@ -226,6 +235,11 @@
  		else
  			pgrp = task_pgrp(current);
  		do_each_pid_thread(pgrp, PIDTYPE_PGID, p) {
@@ -286,7 +304,7 @@ index 8931f7d42..abfc46bb7 100644
  			error = set_one_prio(p, niceval, error);
  		} while_each_pid_thread(pgrp, PIDTYPE_PGID, p);
  		break;
-@@ -235,6 +249,11 @@ SYSCALL_DEFINE3(setpriority, int, which, int, who, int, niceval)
+@@ -235,6 +249,11 @@
  		if (!who)
  			uid = cred->uid;
  		else if (!uid_eq(uid, cred->uid)) {
@@ -298,7 +316,7 @@ index 8931f7d42..abfc46bb7 100644
  			user = find_user(uid);
  			if (!user)
  				goto out_unlock;	/* No processes for this user */
-@@ -281,6 +300,11 @@ SYSCALL_DEFINE2(getpriority, int, which, int, who)
+@@ -281,6 +300,11 @@
  		else
  			p = current;
  		if (p) {
@@ -310,7 +328,7 @@ index 8931f7d42..abfc46bb7 100644
  			niceval = nice_to_rlimit(task_nice(p));
  			if (niceval > retval)
  				retval = niceval;
-@@ -292,6 +316,11 @@ SYSCALL_DEFINE2(getpriority, int, which, int, who)
+@@ -292,6 +316,11 @@
  		else
  			pgrp = task_pgrp(current);
  		do_each_pid_thread(pgrp, PIDTYPE_PGID, p) {
@@ -322,7 +340,7 @@ index 8931f7d42..abfc46bb7 100644
  			niceval = nice_to_rlimit(task_nice(p));
  			if (niceval > retval)
  				retval = niceval;
-@@ -303,6 +332,11 @@ SYSCALL_DEFINE2(getpriority, int, which, int, who)
+@@ -303,6 +332,11 @@
  		if (!who)
  			uid = cred->uid;
  		else if (!uid_eq(uid, cred->uid)) {
@@ -334,3 +352,63 @@ index 8931f7d42..abfc46bb7 100644
  			user = find_user(uid);
  			if (!user)
  				goto out_unlock;	/* No processes for this user */
+@@ -1194,6 +1228,35 @@
+ extern struct static_key_false susfs_is_uname_spoof_buffer_set;
+ extern void susfs_spoof_uname(struct new_utsname* tmp);
+ #endif
++
++/*
++ * Mockingjay v1.2 OEM / Port ROM eBPF 5.15 compatibility switch.
++ * Enabled via kernel cmdline "mockingjay.bpf_515=1" (auto-set by AnyKernel3
++ * on ColorOS/Oplus/5.15 Port ROMs whose Android 17 APEXes require >= 5.15).
++ * Defaults to 0 so AOSP/4.14 ROMs (e.g. Project Infinity) see native 4.14.357.
++ * DroidGuard (gms.unstable) and libmjsusfs are always excluded.
++ */
++bool mockingjay_bpf_515;
++
++static int __init mj_set_bpf_515(char *val)
++{
++	int tmp = 0;
++
++	if (get_option(&val, &tmp))
++		mockingjay_bpf_515 = (tmp != 0);
++	return 1;
++}
++__setup("mockingjay.bpf_515=", mj_set_bpf_515);
++
++static bool mj_skip_515_spoof(void)
++{
++	if (current->group_leader && strstr(current->group_leader->comm, "gms.unstable"))
++		return true;
++	if (!strncmp(current->comm, "libmjsusfs", 10))
++		return true;
++	return false;
++}
++
+ SYSCALL_DEFINE1(newuname, struct new_utsname __user *, name)
+ {
+ 	struct new_utsname tmp;
+@@ -1204,6 +1267,11 @@
+ 	if (static_branch_likely(&susfs_is_uname_spoof_buffer_set))
+ 		susfs_spoof_uname(&tmp);
+ #endif
++	if (mockingjay_bpf_515 && !mj_skip_515_spoof()) {
++		if (strncmp(tmp.release, "4.14.", 5) == 0)
++			snprintf(tmp.release, sizeof(tmp.release),
++				 "5.15.207%s", CONFIG_LOCALVERSION);
++	}
+ 	up_read(&uts_sem);
+ 	if (copy_to_user(name, &tmp, sizeof(tmp)))
+ 		return -EFAULT;
+@@ -1228,6 +1296,11 @@
+ 
+ 	down_read(&uts_sem);
+ 	memcpy(&tmp, utsname(), sizeof(tmp));
++	if (mockingjay_bpf_515 && !mj_skip_515_spoof()) {
++		if (strncmp(tmp.release, "4.14.", 5) == 0)
++			snprintf(tmp.release, sizeof(tmp.release),
++				 "5.15.207%s", CONFIG_LOCALVERSION);
++	}
+ 	up_read(&uts_sem);
+ 	if (copy_to_user(name, &tmp, sizeof(tmp)))
+ 		return -EFAULT;

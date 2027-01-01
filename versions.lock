@@ -1,4 +1,4 @@
-# Mockingjay Kernel v1.1 — Pinned Upstream Sources & Toolchain
+# Mockingjay Kernel v1.2 — Pinned Upstream Sources & Toolchain
 
 [kernel_base]
 repository = https://github.com/Saamitk/kernel_xiaomi_sm6250-switchoff
@@ -30,6 +30,7 @@ build_tools = 35.0.0
 libksud_so_sha256 = c305965796afb55ae8dad3a122935c995a818e07c637a9ef4c3e375202e4a427
 ksud_ak3_sha256 = 52ba3da465459bfbac98dd25c53f8d31f93ee5a8ee89d84f67a28fe0d18cdef2
 fix_avb_arm_sha256 = 656c2cb4c3d9aa189cbc325e4c928dc002c03b93ddd777b688248d95734e2706
+rezygisk_v1_0_0_sha256 = 7904649b8dcaf2b060c3432df4fee302aeb1258da199d2b425335e82d49510e6
 
 [devices]
 family = miatoll

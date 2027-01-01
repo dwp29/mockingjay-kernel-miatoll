@@ -12,8 +12,8 @@ android {
         applicationId = "id.puresaturday.syntheticarev"
         minSdk = 29
         targetSdk = 35
-        versionCode = 10100
-        versionName = "1.1.0-Mockingjay"
+        versionCode = 10200
+        versionName = "1.2.0-Mockingjay"
 
         ndk {
             abiFilters += listOf("arm64-v8a")

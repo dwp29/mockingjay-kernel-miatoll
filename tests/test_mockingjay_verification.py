@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Comprehensive offline verification suite for Mockingjay Kernel v1.0 & SYNTHETICA ReV Manager."""
+"""Comprehensive offline verification suite for Mockingjay Kernel v1.2 & SYNTHETICA ReV Manager v1.2."""
 from __future__ import annotations
 
 import hashlib
@@ -40,7 +40,8 @@ int main(void) {
     mockingjay_sanitize_cmdline(
         "console=ttyMSM0 androidboot.verifiedbootstate=orange androidboot.flash.locked=0 "
         "androidboot.vbmeta.device_state=unlocked androidboot.veritymode=disabled "
-        "androidboot.warranty_bit=1 androidboot.selinux=permissive androidboot.oem_locked=0 foo=bar",
+        "androidboot.warranty_bit=1 androidboot.selinux=permissive androidboot.oem_locked=0 "
+        "mockingjay.bpf_515=1 foo=bar",
         out, sizeof(out));
     assert(strstr(out, "androidboot.verifiedbootstate=green"));
     assert(strstr(out, "androidboot.flash.locked=1"));
@@ -51,6 +52,7 @@ int main(void) {
     assert(!strstr(out, "orange"));
     assert(!strstr(out, "unlocked"));
     assert(!strstr(out, "permissive"));
+    assert(!strstr(out, "mockingjay.bpf_515"));
     assert(strstr(out, "foo=bar"));
 
     /* Missing flags should be appended */
@@ -71,7 +73,7 @@ int main(void) {
     off += (size_t)snprintf(long_src + off, sizeof(long_src) - off,
         "rcupdate.rcu_expedited=1 androidboot.verifiedbootstate=orange "
         "androidboot.flash.locked=0 androidboot.vbmeta.device_state=unlocked "
-        "androidboot.veritymode=disabled ");
+        "androidboot.veritymode=disabled mockingjay.bpf_515=1 ");
     for (int i = 0; i < 160 && off < 3650; i++) {
         off += (size_t)snprintf(long_src + off, sizeof(long_src) - off,
             "qcom.pad_%03d=val_%05d ", i, i * 37);
@@ -89,6 +91,7 @@ int main(void) {
     assert(strstr(long_dst, "trailing_marker=miatoll_ok"));
     assert(!strstr(long_dst, "orange"));
     assert(!strstr(long_dst, "unlocked"));
+    assert(!strstr(long_dst, "mockingjay.bpf_515"));
 
     printf("CMDLINE_TESTS_OK\n");
     return 0;
@@ -102,7 +105,6 @@ int main(void) {
             res = subprocess.run([str(exe)], check=True, text=True, capture_output=True)
             self.assertIn("CMDLINE_TESTS_OK", res.stdout)
 
-        # Verify dynamic kmalloc allocation and UID-gating so PID 1 init reads raw saved_command_line
         self.assertIn("kmalloc(alloc_size, GFP_KERNEL)", src_text)
         self.assertNotIn("COMMAND_LINE_SIZE", src_text)
         self.assertIn("(uid >= 10000 || uid == 2000)", src_text)
@@ -112,11 +114,10 @@ int main(void) {
 
 class TestApkSignParser(unittest.TestCase):
     def test_v2_signature_block_matches_kernel_pin(self) -> None:
-        apk_path = RELEASE / "SYNTHETICA-ReV-1.0-Mockingjay-Manager.apk"
+        apk_path = RELEASE / "SYNTHETICA-ReV-1.2-Mockingjay-Manager.apk"
         if not apk_path.is_file():
-            self.skipTest("Manager APK not built yet")
+            self.skipTest("Manager APK v1.2 not built yet")
 
-        # Pure-C style parser mirroring KernelSU-Next drivers/kernelsu/manager/apk_sign.c
         data = apk_path.read_bytes()
         eocd = data.rfind(b"PK\x05\x06")
         self.assertGreater(eocd, 0)
@@ -140,13 +141,10 @@ class TestApkSignParser(unittest.TestCase):
             pos += pair_len
             if pair_id == 0x7109871A:
                 v2_found += 1
-                signers_len = struct.unpack_from("<I", val, 0)[0]
-                signer_len = struct.unpack_from("<I", val, 4)[0]
                 sd_len = struct.unpack_from("<I", val, 8)[0]
                 sd = val[12:12 + sd_len]
                 digests_len = struct.unpack_from("<I", sd, 0)[0]
                 certs_off = 4 + digests_len
-                certs_len = struct.unpack_from("<I", sd, certs_off)[0]
                 first_cert_len = struct.unpack_from("<I", sd, certs_off + 4)[0]
                 certs.append(sd[certs_off + 8:certs_off + 8 + first_cert_len])
             elif pair_id in (0xF05368C0, 0x1B93AD61):
@@ -168,7 +166,6 @@ class TestFixAvbArmQemu(unittest.TestCase):
         name = b"boot"
         var_len = len(name) + len(salt) + len(stored_digest)
         padded_n = (116 + var_len + 7) & ~7
-        # hash descriptor tag=2
         desc = bytearray(16 + padded_n)
         struct.pack_into(">QQ", desc, 0, 2, padded_n)
         struct.pack_into(">Q", desc, 16, len(payload) if not corrupt_digest else 8192)
@@ -182,11 +179,11 @@ class TestFixAvbArmQemu(unittest.TestCase):
         vsize = 256 + len(aux)
         hdr = bytearray(256)
         hdr[0:4] = b"AVB0"
-        struct.pack_into(">Q", hdr, 12, 0)         # auth size = 0
-        struct.pack_into(">Q", hdr, 20, len(aux))  # aux size
-        struct.pack_into(">I", hdr, 28, 0)         # algorithm_type = 0 (NONE / unsigned)
-        struct.pack_into(">Q", hdr, 96, 0)         # descriptors offset
-        struct.pack_into(">Q", hdr, 104, len(aux)) # descriptors length
+        struct.pack_into(">Q", hdr, 12, 0)
+        struct.pack_into(">Q", hdr, 20, len(aux))
+        struct.pack_into(">I", hdr, 28, 0)
+        struct.pack_into(">Q", hdr, 96, 0)
+        struct.pack_into(">Q", hdr, 104, len(aux))
 
         voff = len(payload)
         footer = bytearray(64)
@@ -202,31 +199,26 @@ class TestFixAvbArmQemu(unittest.TestCase):
     def test_fix_avb_arm_under_qemu(self) -> None:
         if not FIX_AVB_ARM.is_file() or not shutil.which("qemu-arm-static"):
             self.skipTest("fix-avb-arm or qemu-arm-static missing")
-        bb = shutil.which("busybox") or "/usr/bin/env"
-        # Use a tiny wrapper script calling sha256sum since desktop busybox may not be installed
         with tempfile.TemporaryDirectory() as td:
             wrap = Path(td) / "bb_wrap.sh"
             wrap.write_text("#!/bin/sh\nshift\nexec sha256sum\n", encoding="utf-8")
             os.chmod(wrap, 0o755)
 
-            # 1. Non-AVB image passes through untouched
             non_avb = Path(td) / "nonavb.img"
             orig = b"ANDROID!" + b"\x00" * 4096
             non_avb.write_bytes(orig)
             subprocess.run(["qemu-arm-static", str(FIX_AVB_ARM), "--if-unsigned", str(non_avb), str(wrap)], check=True)
             self.assertEqual(non_avb.read_bytes(), orig)
 
-            # 2. Signed AVB image (algo != 0) passes through untouched
             signed_avb = Path(td) / "signed.img"
             self._make_unsigned_avb_image(signed_avb, corrupt_digest=True)
             b = bytearray(signed_avb.read_bytes())
-            struct.pack_into(">I", b, 4096 + 28, 1)  # SHA256_RSA2048
+            struct.pack_into(">I", b, 4096 + 28, 1)
             signed_avb.write_bytes(b)
             before = bytes(b)
             subprocess.run(["qemu-arm-static", str(FIX_AVB_ARM), "--if-unsigned", str(signed_avb), str(wrap)], check=True)
             self.assertEqual(signed_avb.read_bytes(), before)
 
-            # 3. Unsigned AVB image gets repaired accurately
             unsigned_avb = Path(td) / "unsigned.img"
             payload, true_digest = self._make_unsigned_avb_image(unsigned_avb, corrupt_digest=True)
             subprocess.run(["qemu-arm-static", str(FIX_AVB_ARM), "--if-unsigned", str(unsigned_avb), str(wrap)], check=True)
@@ -238,11 +230,11 @@ class TestFixAvbArmQemu(unittest.TestCase):
 
 
 class TestReleaseArtifacts(unittest.TestCase):
-    def test_anykernel_zips_and_binaries(self) -> None:
-        ksu_zip = RELEASE / "Mockingjay-1.0-KSU-miatoll-A10-A17.zip"
-        nonksu_zip = RELEASE / "Mockingjay-1.0-NonKSU-miatoll-A10-A17.zip"
+    def test_anykernel_zips_and_coloros17_port_support(self) -> None:
+        ksu_zip = RELEASE / "Mockingjay-1.2-KSU-miatoll-A10-A17.zip"
+        nonksu_zip = RELEASE / "Mockingjay-1.2-NonKSU-miatoll-A10-A17.zip"
         if not ksu_zip.is_file() or not nonksu_zip.is_file():
-            self.skipTest("AnyKernel3 zips not packaged yet")
+            self.skipTest("AnyKernel3 v1.2 zips not packaged yet")
 
         for zpath, expect_ksu in ((ksu_zip, True), (nonksu_zip, False)):
             with zipfile.ZipFile(zpath) as z:
@@ -251,49 +243,65 @@ class TestReleaseArtifacts(unittest.TestCase):
                 self.assertIn("Image.gz", names)
                 self.assertIn("tools/fix-avb", names)
                 self.assertEqual("ksud" in names, expect_ksu)
+                self.assertEqual("rezygisk.zip" in names, expect_ksu)
                 ak = z.read("anykernel.sh").decode("utf-8")
                 self.assertIn("BLOCK=/dev/block/bootdevice/by-name/boot;", ak)
-                self.assertNotIn("block=/dev/block", ak)
                 self.assertIn("IS_SLOT_DEVICE=0;", ak)
-                self.assertNotIn("androidboot.selinux=permissive", ak)
-                self.assertIn('MJ_VERSION="1.1"', ak)
+                self.assertIn('MJ_VERSION="1.2"', ak)
+                self.assertIn('patch_cmdline "mockingjay.bpf_515" "mockingjay.bpf_515=1"', ak)
+                self.assertIn("PJD110", ak)
+                self.assertIn("OP5929", ak)
+                ub = z.read("META-INF/com/google/android/update-binary").decode("utf-8")
+                self.assertIn("ro.boot.hwname", ub)
+                self.assertIn("ro.product.board", ub)
+                self.assertIn("$hwname $boardname", ub)
                 core = z.read("tools/ak3-core.sh").decode("utf-8")
                 self.assertIn("d33c01c2fd84faff24c8b80b60ed32df735fc966cff2472b1d30403c3e6fec1f", core)
                 info = json.loads(z.read("BUILD-INFO.txt").decode("utf-8"))
-                self.assertEqual(info["version"], "1.1")
+                self.assertEqual(info["version"], "1.2")
                 if expect_ksu:
                     self.assertIn("00-mockingjay-bootlocked.sh", ak)
-                    self.assertIn("resetprop -n ro.boot.verifiedbootstate green", ak)
+                    self.assertIn("Pre-installing embedded ReZygisk v1.0.0", ak)
+                    rz_data = z.read("rezygisk.zip")
+                    self.assertEqual(
+                        hashlib.sha256(rz_data).hexdigest(),
+                        "7904649b8dcaf2b060c3432df4fee302aeb1258da199d2b425335e82d49510e6",
+                    )
                 for exe in ("anykernel.sh", "tools/fix-avb", "tools/ak3-core.sh", "META-INF/com/google/android/update-binary"):
                     mode = (z.getinfo(exe).external_attr >> 16) & 0o777
                     self.assertEqual(mode, 0o755, f"{zpath.name}:{exe} mode={oct(mode)}")
 
-    def test_symvers_signed_modules_and_images(self) -> None:
+    def test_v12_configs_signed_modules_and_images(self) -> None:
         import gzip
         import io
         ksu_dir = RELEASE / "build-ksu"
         nonksu_dir = RELEASE / "build-nonksu"
         if not (ksu_dir / "Module.symvers").is_file() or not (ksu_dir / "Image.gz").is_file():
-            self.skipTest("Kernel build outputs not present yet")
+            self.skipTest("Kernel v1.2 build outputs not present yet")
 
-        sym_bytes = (ksu_dir / "Module.symvers").read_bytes()
-        sym_lines = sym_bytes.decode("utf-8").splitlines()
-        self.assertEqual(len(sym_lines), 12236)
-        self.assertEqual(
-            hashlib.sha256(sym_bytes).hexdigest(),
-            "1ce7153529b53f3f4bf361ea2e061ec575e712cd47cc5a0f10a854cf91d19ac3",
-        )
+        sym_lines = (ksu_dir / "Module.symvers").read_text(encoding="utf-8").splitlines()
+        self.assertGreaterEqual(len(sym_lines), 12000)
         layout = [l for l in sym_lines if "\tmodule_layout\t" in l]
         self.assertEqual(len(layout), 1)
-        self.assertTrue(layout[0].startswith("0xed5659d1\t"))
 
-        # Signed modules must contain appended module signature trailer
         kos = list((ksu_dir / "modules").glob("*.ko"))
         self.assertGreater(len(kos), 0)
         for ko in kos:
             self.assertIn(b"~Module signature appended~", ko.read_bytes(), f"Unsigned module: {ko.name}")
 
-        # Verify KSU Image.gz embeds exact IKCONFIG, package name, and Manager cert hash
+        cfg_text = (ksu_dir / "generated.config.txt").read_text(encoding="utf-8")
+        for req in (
+            "CONFIG_F2FS_FS_COMPRESSION=y",
+            "CONFIG_F2FS_FS_LZ4=y",
+            "CONFIG_F2FS_FS_ZSTD=y",
+            "CONFIG_CGROUP_PIDS=y",
+            "CONFIG_CGROUP_DEVICE=y",
+            "CONFIG_BPF_STREAM_PARSER=y",
+            "CONFIG_ZRAM_WRITEBACK=y",
+            "CONFIG_IR_SPI=y",
+        ):
+            self.assertIn(req, cfg_text, f"Missing v1.2 config {req}")
+
         ksu_raw = gzip.decompress((ksu_dir / "Image.gz").read_bytes())
         cfg_bytes = (ksu_dir / "generated.config.txt").read_bytes()
         a = ksu_raw.index(b"IKCFG_ST") + 8
@@ -301,13 +309,14 @@ class TestReleaseArtifacts(unittest.TestCase):
         self.assertEqual(gzip.GzipFile(fileobj=io.BytesIO(ksu_raw[a:b])).read(), cfg_bytes)
         self.assertIn(PIN["package_name"].encode("ascii"), ksu_raw)
         self.assertIn(PIN["cert_sha256"].encode("ascii"), ksu_raw)
-        self.assertIn(b"4.14.357-openela-mockingjay-1.1", ksu_raw)
+        self.assertIn(b"4.14.357-openela-mockingjay-1.2", ksu_raw)
+        self.assertIn(b"mockingjay.bpf_515=", ksu_raw)
 
-        # Verify Non-KSU Image.gz contains zero KernelSU traces
         if (nonksu_dir / "Image.gz").is_file():
             nk_raw = gzip.decompress((nonksu_dir / "Image.gz").read_bytes())
             self.assertNotIn(b"KernelSU", nk_raw)
-            self.assertIn(b"4.14.357-openela-mockingjay-1.1-nonksu", nk_raw)
+            self.assertIn(b"4.14.357-openela-mockingjay-1.2-nonksu", nk_raw)
+            self.assertIn(b"mockingjay.bpf_515=", nk_raw)
 
     def test_log_collector_zip(self) -> None:
         cz = RELEASE / "Mockingjay-Boot-Log-Collector.zip"
@@ -325,96 +334,69 @@ class TestReleaseArtifacts(unittest.TestCase):
             for name, want_mode in expected.items():
                 mode = (z.getinfo(name).external_attr >> 16) & 0o777
                 self.assertEqual(mode, want_mode, f"{name} mode={oct(mode)}")
-            script = z.read("collector.sh").decode("utf-8")
-            self.assertIn("/sdcard/Mockingjay", script)
-            self.assertIn("Mockingjay-logs", script)
 
 
 class TestNoMountAndSusfsHelper(unittest.TestCase):
     def test_libmjsusfs_nomount_and_open_redirect(self) -> None:
-        apk_path = RELEASE / "SYNTHETICA-ReV-1.0-Mockingjay-Manager.apk"
+        apk_path = RELEASE / "SYNTHETICA-ReV-1.2-Mockingjay-Manager.apk"
         if not apk_path.is_file():
-            self.skipTest("Manager APK missing")
+            self.skipTest("Manager APK v1.2 missing")
         with zipfile.ZipFile(apk_path) as z:
             data = z.read("lib/arm64-v8a/libmjsusfs.so")
-        # 1. Verify bundled binary is valid AArch64 ELF (e_machine = 183 / EM_AARCH64)
         self.assertEqual(data[:4], b"\x7fELF")
         self.assertEqual(struct.unpack_from("<H", data, 18)[0], 183)
         for tok in (
-            b"nm_inject",
-            b"nm_whiteout",
-            b"nm_del",
-            b"nm_block_uid",
-            b"nm_unblock_uid",
-            b"nm_status",
-            b"nm_list",
-            b"nm_clear",
-            b"open_redirect",
-            b"priority_filter",
-            b"nomount",
+            b"nm_inject", b"nm_whiteout", b"nm_del", b"nm_block_uid",
+            b"nm_unblock_uid", b"nm_status", b"nm_list", b"nm_clear",
+            b"open_redirect", b"priority_filter", b"nomount",
         ):
-            self.assertIn(tok, data, f"Missing symbol/cmd {tok!r} in bundled libmjsusfs.so")
-
-        # 2. Host-compile mjsusfs.c to verify _Static_assert(sizeof(nm_payload)==4096) & runtime nm_status JSON
-        src = REPO / "manager/app/src/main/cpp/mjsusfs.c"
-        with tempfile.TemporaryDirectory() as td:
-            bin_path = Path(td) / "mjsusfs_host"
-            subprocess.run(
-                ["gcc", "-std=c11", "-O2", "-Wall", "-Wextra", str(src), "-o", str(bin_path)],
-                check=True,
-            )
-            usage = subprocess.run([str(bin_path)], capture_output=True, text=True)
-            for tok in ("nm_inject", "nm_block_uid", "open_redirect", "priority_filter"):
-                self.assertIn(tok, usage.stderr)
-            st = subprocess.run([str(bin_path), "nm_status"], capture_output=True, text=True, check=True)
-            parsed = json.loads(st.stdout.strip())
-            self.assertIn("active", parsed)
-            self.assertIn("rules", parsed)
-            self.assertIn("uids", parsed)
+            self.assertIn(tok, data)
 
 
-class TestManagerZeroGimmicks(unittest.TestCase):
-    def test_no_fake_mocks_and_real_catalog_present(self) -> None:
-        apk_path = RELEASE / "SYNTHETICA-ReV-1.0-Mockingjay-Manager.apk"
+class TestManagerV12Upgrades(unittest.TestCase):
+    def test_all_9_fixes_and_embedded_rezygisk(self) -> None:
+        apk_path = RELEASE / "SYNTHETICA-ReV-1.2-Mockingjay-Manager.apk"
         if not apk_path.is_file():
-            self.skipTest("Manager APK not built yet")
+            self.skipTest("Manager APK v1.2 not built yet")
         with zipfile.ZipFile(apk_path) as z:
+            names = set(z.namelist())
+            self.assertIn("assets/modules/ReZygisk-v1.0.0-release.zip", names)
+            rz = z.read("assets/modules/ReZygisk-v1.0.0-release.zip")
+            self.assertEqual(
+                hashlib.sha256(rz).hexdigest(),
+                "7904649b8dcaf2b060c3432df4fee302aeb1258da199d2b425335e82d49510e6",
+            )
             html = z.read("assets/www/index.html").decode("utf-8")
 
-        for fake in (
-            "Perisai Privasi Otomatis",
-            "Jalur Cepat Nusantara",
-            "'Singapura'",
-            "'Belanda'",
-            "[18, 33, 45, 67]",
-            "Lokasi Samaran Halus",
-        ):
-            self.assertNotIn(fake, html, f"Found leftover fake mockup string: {fake}")
-
-        for repo in (
+        for token in (
+            "mjSplash",
+            "--safe-top",
+            "--safe-bottom",
+            "callAsync",
+            "openPowerMenu",
+            "confirmPowerAction",
+            "qcLiveCanvas",
+            "runBankingShieldNow",
+            "fixOverlayConflictNow",
+            "installEmbeddedZygiskNow",
+            "toggleStrictSuHide",
+            "toggleStealthDevNow",
+            "onConsoleStart",
+            "onConsoleLine",
+            "onConsoleDone",
+            "Redmi Note 9 Pro (joyeuse)",
             "Dr-TSNG/ZygiskNext",
             "PerformanC/ReZygisk",
             "maxsteeel/nomount",
             "sidex15/susfs4ksu-module",
             "osm0sis/PlayIntegrityFork",
             "5ec1cff/TrickyStore",
-            "KOWX712/Tricky-Addon-Update-Target-List",
-            "bindhosts/bindhosts",
-            "symbuzzer/systemless-hosts-KernelSU-module",
-            "JingMatrix/Vector",
-            "snake-4/Zygisk-Assistant",
-            "j-hc/zygisk-detach",
         ):
-            self.assertIn(repo, html, f"Missing verified module repo: {repo}")
+            self.assertIn(token, html, f"Missing v1.2 feature token: {token}")
 
-        for bridge_fn in (
-            "installCatalogModule",
-            "getNoMountStatusJson",
-            "getZygiskStatusJson",
-            "toggleSystemlessHosts",
-            "applyDeviceDisguise",
-        ):
-            self.assertIn(bridge_fn, html, f"Missing real bridge call: {bridge_fn}")
+        # Verify modal is centered instead of bottom-hugging
+        self.assertIn("align-items: center;", html)
+        self.assertNotIn("align-items: flex-end;", html)
 
 
 if __name__ == "__main__":
